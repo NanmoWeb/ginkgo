@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>设置 · 南苑银杏</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/tailwind.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <main class="container">
+    <div class="page-head"><h1>设置</h1><p>自定义你的个人资料</p></div>
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>个人资料</h2>
+        <div class="row" style="margin-bottom:18px">
+          <span id="avatarPreview"></span>
+          <div>
+            <label class="btn sm" for="avatarInput">上传头像</label>
+            <input id="avatarInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" style="display:none">
+            <button class="btn sm" id="removeAvatar" style="margin-left:6px">移除</button>
+            <div class="hint">PNG/JPG/GIF/WebP，≤10MB</div>
+          </div>
+        </div>
+        <label class="field"><span>个人主页背景图</span>
+          <div class="row" style="margin-top:6px">
+            <label class="btn sm" for="bannerInput">上传背景图</label>
+            <input id="bannerInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" style="display:none">
+            <button class="btn sm" id="removeBanner">移除</button>
+          </div>
+          <div class="hint">展示在个人页顶部横幅，PNG/JPG/GIF/WebP，≤10MB</div>
+        </label>
+        <form id="profileForm">
+          <label class="field"><span>昵称</span><input id="nickname" maxlength="20"><div class="hint">1–20 字符</div></label>
+          <label class="field"><span>@handle</span><input id="handle" maxlength="30"><div class="hint">≤30 字符，全局唯一，可留空</div></label>
+          <label class="field"><span>个性签名</span><textarea id="signature" maxlength="80"></textarea><div class="hint">≤80 字符</div></label>
+          <button class="btn primary" type="submit">保存资料</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>资料字段申请修改</h2>
+        <p class="sub" style="margin-top:-8px">以下字段注册后锁定，如需变更请提交申请，由管理员审核。</p>
+        <div id="lockedFields"></div>
+        <div class="divider">我的申请</div>
+        <ul class="list" id="myRequests"><li class="empty">暂无申请</li></ul>
+      </div>
+
+      <div class="card">
+        <h2>账号安全</h2>
+        <label class="field"><span>密码</span><input type="password" value="********" disabled></label>
+        <button class="btn" id="changePwd">修改密码</button>
+        <p class="hint mt">等级 / 经验 / 在线状态由系统自动维护。</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- 字段修改申请弹窗 -->
+  <div id="reqModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40;align-items:center;justify-content:center">
+    <div class="card" style="width:380px;max-width:90vw">
+      <h2>申请修改 · <span id="reqFieldLabel"></span></h2>
+      <form id="reqForm">
+        <label class="field"><span>当前值</span><input id="reqOld" disabled></label>
+        <label class="field"><span>申请新值</span><input id="reqNew" maxlength="40" required></label>
+        <label class="field"><span>申请理由</span><textarea id="reqReason" maxlength="200" placeholder="简要说明为什么需要修改（≤200 字符）"></textarea></label>
+        <div class="row">
+          <button class="btn primary" type="submit">提交申请</button>
+          <button class="btn" type="button" id="reqCancel">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 修改密码弹窗 -->
+  <div id="pwdModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40;align-items:center;justify-content:center">
+    <div class="card" style="width:360px;max-width:90vw">
+      <h2>修改密码</h2>
+      <form id="pwdForm">
+        <label class="field"><span>原密码</span><input id="oldPwd" type="password" autocomplete="current-password" required></label>
+        <label class="field"><span>新密码</span><input id="newPwd" type="password" autocomplete="new-password" required><div class="hint">至少 6 位</div></label>
+        <label class="field"><span>确认新密码</span><input id="confirmPwd" type="password" autocomplete="new-password" required></label>
+        <div class="row">
+          <button class="btn primary" type="submit">确认修改</button>
+          <button class="btn" type="button" id="pwdCancel">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script src="/assets/app.js"></script>
+  <script>
+    Ginkgo.renderTopbar('settings');
+    const { api, toast, avatarHTML, requireLogin, skeletonHTML } = Ginkgo;
+    document.getElementById('avatarPreview').innerHTML =
+      '<span class="bg-sk sk-sweep rounded-full w-16 h-16 inline-block"></span>';
+    document.getElementById('lockedFields').innerHTML = skeletonHTML('blocks', 3);
+    document.getElementById('myRequests').innerHTML = skeletonHTML('list', 2);
+
+    (async () => {
+      const me = await requireLogin(); if (!me) return;
+      document.getElementById('avatarPreview').innerHTML = avatarHTML(me, 'lg');
+      document.getElementById('nickname').value = me.nickname || '';
+      document.getElementById('handle').value = me.handle || '';
+      document.getElementById('signature').value = me.signature || '';
+
+      // 资料保存
+      document.getElementById('profileForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = e.target.querySelector('button'); btn.disabled = true;
+        try {
+          const updated = await api('/api/profile', {
+            method: 'PUT',
+            json: {
+              nickname: document.getElementById('nickname').value.trim(),
+              handle: document.getElementById('handle').value.trim(),
+              signature: document.getElementById('signature').value.trim()
+            }
+          });
+          toast('资料已保存');
+          document.getElementById('avatarPreview').innerHTML = avatarHTML(updated, 'lg');
+          Ginkgo.renderTopbar('settings'); // 同步顶栏昵称/头像
+        } catch (err) { toast(err.message); }
+        btn.disabled = false;
+      };
+
+      // 头像上传
+      document.getElementById('avatarInput').onchange = async (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        const fd = new FormData(); fd.append('avatar', file);
+        try {
+          const updated = await api('/api/avatar', { method: 'POST', body: fd });
+          document.getElementById('avatarPreview').innerHTML = avatarHTML(updated, 'lg');
+          Ginkgo.renderTopbar('settings');
+          toast('头像已更新');
+        } catch (err) { toast(err.message); }
+      };
+
+      // 移除头像
+      document.getElementById('removeAvatar').onclick = async () => {
+        try {
+          const updated = await api('/api/avatar', { method: 'DELETE' });
+          document.getElementById('avatarPreview').innerHTML = avatarHTML(updated, 'lg');
+          Ginkgo.renderTopbar('settings');
+          toast('已恢复默认头像');
+        } catch (err) { toast(err.message); }
+      };
+
+      // 背景图上传 / 移除
+      document.getElementById('bannerInput').onchange = async (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        const fd = new FormData(); fd.append('banner', file);
+        try {
+          await api('/api/banner', { method: 'POST', body: fd });
+          toast('背景图已更新，可在个人页查看');
+        } catch (err) { toast(err.message); }
+      };
+      document.getElementById('removeBanner').onclick = async () => {
+        try {
+          await api('/api/banner', { method: 'DELETE' });
+          toast('已恢复默认背景图');
+        } catch (err) { toast(err.message); }
+      };
+
+      // ---- 资料字段申请修改 ----
+      const locked = [
+        ['studentNo', '学号'], ['realName', '真实姓名'], ['gradYear', '毕业届'],
+        ['className', '班级'], ['campus', '分校']
+      ];
+      document.getElementById('lockedFields').innerHTML = locked.map(([field, label]) =>
+        '<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)">' +
+          '<div><div class="sub">' + label + '</div><div>' + Ginkgo.escapeHtml(me[field] || '—') + '</div></div>' +
+          '<button class="btn sm" data-field="' + field + '" data-label="' + label + '">申请修改</button>' +
+        '</div>'
+      ).join('');
+
+      const reqModal = document.getElementById('reqModal');
+      let currentField = '';
+      document.querySelectorAll('#lockedFields button[data-field]').forEach(btn => {
+        btn.onclick = () => {
+          currentField = btn.dataset.field;
+          document.getElementById('reqFieldLabel').textContent = btn.dataset.label;
+          document.getElementById('reqOld').value = me[currentField] || '（空）';
+          document.getElementById('reqForm').reset();
+          document.getElementById('reqOld').value = me[currentField] || '（空）';
+          reqModal.style.display = 'flex';
+        };
+      });
+      document.getElementById('reqCancel').onclick = () => { reqModal.style.display = 'none'; };
+      document.getElementById('reqForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const val = document.getElementById('reqNew').value.trim();
+        if (!val) { toast('请填写新值'); return; }
+        const btn = e.target.querySelector('button'); btn.disabled = true;
+        try {
+          await api('/api/change-requests', {
+            method: 'POST',
+            json: { field: currentField, value: val, reason: document.getElementById('reqReason').value.trim() }
+          });
+          reqModal.style.display = 'none';
+          toast('申请已提交，等待管理员审核');
+          loadRequests();
+        } catch (err) { toast(err.message); }
+        btn.disabled = false;
+      };
+
+      async function loadRequests() {
+        const reqs = await api('/api/change-requests');
+        const el = document.getElementById('myRequests');
+        if (!reqs.length) { el.innerHTML = '<li class="empty">暂无申请</li>'; return; }
+        const labels = { studentNo: '学号', realName: '真实姓名', gradYear: '毕业届', className: '班级', campus: '分校' };
+        const statusText = { pending: '待审核', approved: '已通过', rejected: '已驳回' };
+        el.innerHTML = reqs.map(r =>
+          '<li><div class="t">' + (labels[r.field] || r.field) +
+            ' <span class="req-status ' + r.status + '">' + (statusText[r.status] || r.status) + '</span></div>' +
+            '<div class="b">' + Ginkgo.escapeHtml(r.oldValue || '（空）') + ' → ' + Ginkgo.escapeHtml(r.newValue) +
+            (r.reason ? ' · ' + Ginkgo.escapeHtml(r.reason) : '') + '</div>' +
+            (r.reviewNote ? '<div class="b">审核备注：' + Ginkgo.escapeHtml(r.reviewNote) + '</div>' : '') +
+          '</li>'
+        ).join('');
+      }
+      await loadRequests();
+
+      // 修改密码弹窗
+      const modal = document.getElementById('pwdModal');
+      document.getElementById('changePwd').onclick = () => {
+        document.getElementById('pwdForm').reset();
+        modal.style.display = 'flex';
+      };
+      document.getElementById('pwdCancel').onclick = () => { modal.style.display = 'none'; };
+      document.getElementById('pwdForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const np = document.getElementById('newPwd').value;
+        const cp = document.getElementById('confirmPwd').value;
+        if (np !== cp) { toast('两次输入的新密码不一致'); return; }
+        const btn = e.target.querySelector('button'); btn.disabled = true;
+        try {
+          await api('/api/password', {
+            method: 'PUT',
+            json: {
+              oldPassword: document.getElementById('oldPwd').value,
+              newPassword: np
+            }
+          });
+          modal.style.display = 'none';
+          toast('密码已修改');
+        } catch (err) { toast(err.message); }
+        btn.disabled = false;
+      };
+    })().catch(e => toast(e.message));
+  </script>
+</body>
+</html>

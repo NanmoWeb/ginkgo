@@ -1,0 +1,13 @@
+# 运行数据（不进版本库）
+data/
+*.json.tmp
+
+# 编译产物
+/ginkgo-server
+*.exe
+*.test
+*.out
+
+# 本地环境
+.env
+env

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的消息 · 南苑银杏</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/tailwind.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <main class="container">
+    <div class="page-head">
+      <h1>我的消息</h1>
+      <p>资料申请结果等个人通知</p>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <span class="sub" id="summary"></span>
+        <button class="btn sm" id="readAll">全部标为已读</button>
+      </div>
+      <ul class="list mt" id="list"></ul>
+    </div>
+  </main>
+  <script src="/assets/app.js"></script>
+  <script>
+    Ginkgo.renderTopbar('notifications');
+    const { api, escapeHtml, requireLogin, skeletonHTML, toast } = Ginkgo;
+
+    async function load() {
+      const d = await api('/api/notifications');
+      document.getElementById('summary').textContent = d.unread > 0 ? '有 ' + d.unread + ' 条未读' : '全部已读';
+      document.getElementById('list').innerHTML = d.list.length
+        ? d.list.map(n =>
+            '<li class="' + (n.read ? '' : 'unread') + '">' +
+              '<div class="t">' + (n.read ? '' : '<span class="notif-dot"></span>') + escapeHtml(n.title) +
+                '<span class="d">' + escapeHtml(n.createdAt.slice(0, 10)) + '</span></div>' +
+              '<div class="b">' + escapeHtml(n.body) + '</div>' +
+            '</li>').join('')
+        : '<li class="empty">还没有个人消息</li>';
+    }
+
+    (async () => {
+      await requireLogin();
+      document.getElementById('list').innerHTML = skeletonHTML('list', 4);
+      await load();
+      document.getElementById('readAll').onclick = async () => {
+        try { await api('/api/notifications', { method: 'POST' }); await load(); toast('已全部标为已读'); }
+        catch (e) { toast(e.message); }
+      };
+    })().catch(e => toast(e.message));
+  </script>
+</body>
+</html>

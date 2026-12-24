@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>管理 · 南苑银杏</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/tailwind.css">
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <main class="container">
+    <div class="page-head"><h1>管理</h1><p>站点管理概览</p></div>
+    <div id="denied" class="card" style="display:none">需要管理员权限。</div>
+    <div id="panel" style="display:none">
+      <div class="grid cols-3" id="stats"></div>
+      <div class="card mt">
+        <h2>发布站内通知</h2>
+        <form id="noticeForm">
+          <label class="field"><span>标题</span><input id="noticeTitle" maxlength="60" placeholder="例如：银杏季活动开始"></label>
+          <label class="field"><span>正文</span><textarea id="noticeBody" maxlength="500" placeholder="通知内容"></textarea></label>
+          <button class="btn primary" type="submit">发布通知</button>
+        </form>
+        <div class="divider"></div>
+        <div class="sub">最近发布</div>
+        <ul class="list mt" id="noticeList"></ul>
+      </div>
+      <div class="card mt">
+        <h2>工单处理</h2>
+        <div class="sub">查看并回复全校用户提交的问题反馈、功能建议与账号申诉。</div>
+        <a class="btn sm primary mt" href="/ticket?all=1">前往工单</a>
+      </div>
+      <div class="card mt">
+        <h2>待审核的字段修改申请 <span id="pendingCount" class="tag red" style="display:none"></span></h2>
+        <div id="requestList"><div class="empty">暂无申请</div></div>
+      </div>
+      <div class="card mt">
+        <h2>全部用户</h2>
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr style="text-align:left;color:var(--muted);font-size:12px">
+            <th style="padding:8px 0">昵称</th><th>用户名</th><th>学号 / 届班</th><th>角色</th><th>状态</th>
+          </tr></thead>
+          <tbody id="userRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  <script src="/assets/app.js"></script>
+  <script>
+    Ginkgo.renderTopbar('admin');
+    const { api, escapeHtml, requireLogin, skeletonHTML } = Ginkgo;
+    (async () => {
+      const me = await requireLogin(); if (!me) return;
+      if (me.role !== 'admin') { document.getElementById('denied').style.display = 'block'; return; }
+      document.getElementById('panel').style.display = 'block';
+      document.getElementById('stats').innerHTML = skeletonHTML('stats', 3);
+      document.getElementById('noticeList').innerHTML = skeletonHTML('list', 2);
+      document.getElementById('requestList').innerHTML = skeletonHTML('blocks', 2);
+      document.getElementById('userRows').innerHTML = skeletonHTML('table', 5);
+      const users = [];
+      for (let p = 1; ; p++) {
+        const d = await api('/api/users?page=' + p + '&size=50');
+        users.push(...d.list);
+        if (p >= d.pages) break;
+      }
+      const online = users.filter(u => u.online).length;
+      document.getElementById('stats').innerHTML =
+        '<div class="stat"><div class="label">用户总数</div><div class="value red">' + users.length + '</div></div>' +
+        '<div class="stat"><div class="label">在线</div><div class="value">' + online + '</div></div>' +
+        '<div class="stat"><div class="label">管理员</div><div class="value">' + users.filter(u => u.role === 'admin').length + '</div></div>';
+      document.getElementById('userRows').innerHTML = users.map(u =>
+        '<tr style="border-top:1px solid var(--line)">' +
+          '<td style="padding:8px 0">' + escapeHtml(u.nickname) + '</td>' +
+          '<td>' + escapeHtml(u.username) + '</td>' +
+          '<td>' + (u.studentNo ? escapeHtml(u.studentNo) + ' / ' : '') + escapeHtml(u.gradYear) + ' / ' + escapeHtml(u.className) + '</td>' +
+          '<td>' + (u.role === 'admin' ? '<span class="tag red">管理员</span>' : '用户') + '</td>' +
+          '<td>' + (u.online ? '在线' : '离线') + '</td>' +
+        '</tr>').join('');
+
+      // ---- 字段修改申请审核 ----
+      const labels = { studentNo: '学号', realName: '真实姓名', gradYear: '毕业届', className: '班级', campus: '分校' };
+      const statusText = { pending: '待审核', approved: '已通过', rejected: '已驳回' };
+      async function loadRequests() {
+        const reqs = await api('/api/admin/change-requests');
+        const pending = reqs.filter(r => r.status === 'pending').length;
+        const badge = document.getElementById('pendingCount');
+        if (pending > 0) { badge.style.display = 'inline-block'; badge.textContent = pending + ' 待处理'; }
+        else { badge.style.display = 'none'; }
+        const el = document.getElementById('requestList');
+        if (!reqs.length) { el.innerHTML = '<div class="empty">暂无申请</div>'; return; }
+        el.innerHTML = reqs.map(r =>
+          '<div style="padding:12px 0;border-bottom:1px solid var(--line)">' +
+            '<div class="row" style="justify-content:space-between">' +
+              '<div class="t">' + escapeHtml(r.username) + ' 申请修改 ' + (labels[r.field] || r.field) +
+                ' <span class="req-status ' + r.status + '">' + (statusText[r.status] || r.status) + '</span></div>' +
+              '<span class="sub">' + escapeHtml(r.createdAt.slice(0, 16)) + '</span>' +
+            '</div>' +
+            '<div class="b">' + escapeHtml(r.oldValue || '（空）') + ' → <b>' + escapeHtml(r.newValue) + '</b>' +
+              (r.reason ? ' · 理由：' + escapeHtml(r.reason) : '') + '</div>' +
+            (r.reviewNote ? '<div class="b">审核备注：' + escapeHtml(r.reviewNote) + '</div>' : '') +
+            (r.status === 'pending' ?
+              '<div class="row mt"><input placeholder="审核备注（可选）" id="note-' + r.id + '" style="max-width:240px">' +
+                '<button class="btn sm primary" data-id="' + r.id + '" data-action="approve">通过</button>' +
+                '<button class="btn sm" data-id="' + r.id + '" data-action="reject">驳回</button></div>' : '') +
+          '</div>'
+        ).join('');
+        // 绑定审核按钮
+        el.querySelectorAll('button[data-action]').forEach(btn => {
+          btn.onclick = async () => {
+            const id = btn.dataset.id, action = btn.dataset.action;
+            const noteInput = document.getElementById('note-' + id);
+            try {
+              await api('/api/admin/change-requests/review', {
+                method: 'POST',
+                json: { id, action, note: noteInput ? noteInput.value.trim() : '' }
+              });
+              Ginkgo.toast(action === 'approve' ? '已通过申请' : '已驳回申请');
+              loadRequests();
+            } catch (err) { Ginkgo.toast(err.message); }
+          };
+        });
+      }
+      await loadRequests();
+
+      // ---- 站内广播通知 ----
+      async function loadNotices() {
+        const list = await api('/api/notices');
+        document.getElementById('noticeList').innerHTML = list.length
+          ? list.slice(0, 5).map(n =>
+              '<li><div class="t">' + escapeHtml(n.title) +
+                '<span class="d">' + escapeHtml(n.createdAt.slice(0, 10)) + '</span></div>' +
+              '<div class="b">' + escapeHtml(n.body) + '</div></li>').join('')
+          : '<li class="empty">暂无通知</li>';
+      }
+      await loadNotices();
+      document.getElementById('noticeForm').onsubmit = async e => {
+        e.preventDefault();
+        const title = document.getElementById('noticeTitle').value.trim();
+        const body = document.getElementById('noticeBody').value.trim();
+        try {
+          await api('/api/notices', { method: 'POST', json: { title, body } });
+          document.getElementById('noticeTitle').value = '';
+          document.getElementById('noticeBody').value = '';
+          Ginkgo.toast('通知已发布');
+          await loadNotices();
+        } catch (err) { Ginkgo.toast(err.message); }
+      };
+    })().catch(e => Ginkgo.toast(e.message));
+  </script>
+</body>
+</html>
