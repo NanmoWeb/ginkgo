@@ -113,6 +113,7 @@ ginkgo/
 | `GINKGO_ADMIN_PASSWORD` | 空 | 生产模式必填（≥12 位），用于首次创建管理员账号 |
 | `GINKGO_SEED_PASSWORD` | 空 | 覆盖演示账号的默认口令，本地联调时可设 |
 | `GINKGO_SECURE_COOKIES` | false | 显式让会话 Cookie 带 `Secure`（需 HTTPS，否则登录会失效） |
+| `GINKGO_COOKIE_DOMAIN` | 空 | 会话 Cookie 域，设为 `.nymf.top` 可让主域与 `ticket.nymf.top` 等子域共享登录态；留空则该主机专用 |
 
 > 为接入 NanmoWeb 三个私有库预留的端点路径、字段映射等更多配置项，见 [SSO接入说明.md](./SSO接入说明.md) 的「全部配置项」与「接入三个私有库的预留设计」两节。
 

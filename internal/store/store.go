@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -289,6 +290,55 @@ func (s *Store) ByUsername(username string) *model.User {
 		}
 	}
 	return nil
+}
+
+// ByStudentNo 按学号查找用户（空学号不参与匹配）。
+func (s *Store) ByStudentNo(studentNo string) *model.User {
+	if studentNo == "" {
+		return nil
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, u := range s.users {
+		if u.StudentNo == studentNo {
+			return u
+		}
+	}
+	return nil
+}
+
+// SyncSSO 把统一身份源下发的权威字段同步到本地账号，只改身份字段，
+// 不碰昵称/签名/头像/XP 等社区数据。role 只升不降，避免身份源尚未配置
+// 老师/管理员时把本地已有权限降级。
+func (s *Store) SyncSSO(id, realName, studentNo, gradYear, className, role, schoolID string, isRep bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	u := s.users[id]
+	if u == nil {
+		return os.ErrNotExist
+	}
+	if realName != "" {
+		u.RealName = realName
+	}
+	if studentNo != "" {
+		u.StudentNo = studentNo
+	}
+	if gradYear != "" {
+		u.GradYear = gradYear
+	}
+	if className != "" {
+		u.ClassName = className
+	}
+	if schoolID != "" {
+		u.SchoolID = schoolID
+	}
+	u.IsRep = isRep
+	// 角色只升不降，且收敛到当前开放的档位。
+	if next := model.NormalizeRole(role); next == model.RoleAdmin ||
+		(next == model.RoleTeacher && u.Role != model.RoleAdmin) {
+		u.Role = next
+	}
+	return s.saveUsers()
 }
 
 // ByHandle 按 @handle 查找用户（空 handle 不参与唯一性判定）。
@@ -734,18 +784,18 @@ func (s *Store) notifyUsers(ids []string, title, body, kind string) {
 	}
 }
 
-// adminIDs 返回所有管理员 ID，调用方需持有读锁或写锁。
+// adminIDs 返回所有教职工（管理员 + 老师）ID，调用方需持有读锁或写锁。
 func (s *Store) adminIDs() []string {
 	out := []string{}
 	for _, u := range s.users {
-		if u.Role == "admin" {
+		if u.IsStaff() {
 			out = append(out, u.ID)
 		}
 	}
 	return out
 }
 
-// notifyAdmins 给所有管理员推通知，并在成功后落盘。
+// notifyAdmins 给所有教职工推通知，并在成功后落盘。
 func (s *Store) notifyAdmins(title, body, kind string) error {
 	s.notifyUsers(s.adminIDs(), title, body, kind)
 	return s.saveUserNotices()
@@ -759,7 +809,9 @@ func (s *Store) AddTicket(u *model.User, category, content string) (model.Ticket
 	t := model.Ticket{
 		ID: newID(), UserID: u.ID, Username: u.Username,
 		Category: category, Content: content, Status: "open",
-		Replies: []model.TicketReply{}, CreatedAt: now, UpdatedAt: now,
+		Replies:   []model.TicketReply{},
+		Events:    []model.TicketEvent{{Action: "created", Actor: u.Nickname, CreatedAt: now}},
+		CreatedAt: now, UpdatedAt: now,
 	}
 	s.tickets = append([]model.Ticket{t}, s.tickets...)
 	if err := s.saveTickets(); err != nil {
@@ -842,8 +894,9 @@ func (s *Store) AddTicketReply(id string, author *model.User, content string) (m
 	return *t, nil
 }
 
-// SetTicketStatus 更新工单状态（open / closed），并通知提交人。
-func (s *Store) SetTicketStatus(id, status string) (model.Ticket, error) {
+// SetTicketStatus 更新工单状态（open / closed / locked），写入事件并通知提交人。
+// actor 是操作人昵称，用于事件时间线。
+func (s *Store) SetTicketStatus(id, status, actor string) (model.Ticket, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx := -1
@@ -857,19 +910,90 @@ func (s *Store) SetTicketStatus(id, status string) (model.Ticket, error) {
 		return model.Ticket{}, os.ErrNotExist
 	}
 	t := &s.tickets[idx]
-	if t.Status == status {
+	old := t.Status
+	if old == status {
 		return *t, nil
 	}
+	now := time.Now().Format(time.RFC3339)
 	t.Status = status
-	t.UpdatedAt = time.Now().Format(time.RFC3339)
+	t.UpdatedAt = now
+	action := ""
+	title, body := "", ""
+	switch status {
+	case "closed":
+		action, title, body = "closed", "工单已关闭", "你的工单已关闭，如有需要可重新打开。"
+	case "locked":
+		action, title, body = "locked", "工单已锁定", "你的工单已锁定，仅管理员可继续回复。"
+	case "open":
+		if old == "locked" {
+			action, title, body = "unlocked", "工单已解锁", "你的工单已解锁，可继续补充。"
+		} else {
+			action, title, body = "reopened", "工单已重新打开", "你的工单已重新打开，可继续补充。"
+		}
+	}
+	if action != "" {
+		t.Events = append(t.Events, model.TicketEvent{Action: action, Actor: actor, CreatedAt: now})
+	}
 	if err := s.saveTickets(); err != nil {
 		return model.Ticket{}, err
 	}
-	title, body := "工单已重新打开", "你的工单已重新打开，可继续补充。"
-	if status == "closed" {
-		title, body = "工单已关闭", "你的工单已关闭，如有需要可重新打开。"
+	if title != "" {
+		s.notifyUsers([]string{t.UserID}, title, body, "ticket")
+		_ = s.saveUserNotices()
 	}
-	s.notifyUsers([]string{t.UserID}, title, body, "ticket")
-	_ = s.saveUserNotices()
 	return *t, nil
+}
+
+// FilterTickets 按条件筛选工单，返回当前页与总数。
+// userID 非空时限定提交人；status/category/q 为空表示不限；page 从 1 开始。
+func (s *Store) FilterTickets(userID, status, category, q string, page, size int) ([]model.Ticket, int) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	q = strings.ToLower(strings.TrimSpace(q))
+	out := make([]model.Ticket, 0, len(s.tickets))
+	for _, t := range s.tickets {
+		if userID != "" && t.UserID != userID {
+			continue
+		}
+		if status != "" && t.Status != status {
+			continue
+		}
+		if category != "" && t.Category != category {
+			continue
+		}
+		if q != "" {
+			hit := strings.Contains(strings.ToLower(t.Content), q) ||
+				strings.Contains(strings.ToLower(t.Username), q) ||
+				strings.Contains(strings.ToLower(t.ID), q)
+			if !hit {
+				for _, r := range t.Replies {
+					if strings.Contains(strings.ToLower(r.Content), q) {
+						hit = true
+						break
+					}
+				}
+			}
+			if !hit {
+				continue
+			}
+		}
+		out = append(out, t)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].UpdatedAt > out[j].UpdatedAt })
+	total := len(out)
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 {
+		size = 12
+	}
+	start := (page - 1) * size
+	if start >= total {
+		return []model.Ticket{}, total
+	}
+	end := start + size
+	if end > total {
+		end = total
+	}
+	return out[start:end], total
 }

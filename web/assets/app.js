@@ -17,6 +17,14 @@
     return data.data;
   }
 
+  // SSO（南模学生 ID）配置，缓存一次，供顶栏与各登录入口复用
+  let _ssoCfg = null;
+  async function ssoConfig() {
+    if (_ssoCfg) return _ssoCfg;
+    try { _ssoCfg = await api('/api/sso/config'); } catch (e) { _ssoCfg = { enabled: false }; }
+    return _ssoCfg;
+  }
+
   function toast(msg) {
     let el = document.getElementById('toast');
     if (!el) {
@@ -128,9 +136,24 @@
     bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
     ticket: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>',
+    moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
   };
   function icon(name) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (icons[name] || '') + '</svg>';
+  }
+
+  // 未手动选择主题时跟随系统变化（首次主题由 <head> 内联脚本在绘制前定好）
+  if (window.matchMedia) {
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener?.('change', e => {
+      let saved = null;
+      try { saved = localStorage.getItem('ginkgo_theme'); } catch (_) {}
+      if (saved === 'light' || saved === 'dark') return;
+      document.documentElement.dataset.theme = e.matches ? 'dark' : 'light';
+      const tb = document.getElementById('themeBtn');
+      if (tb) tb.innerHTML = icon(e.matches ? 'sun' : 'moon');
+    });
   }
 
   // ---- 顶栏渲染 ----
@@ -180,12 +203,25 @@
           '</div>' +
         '</div>';
     } else {
-      right = '<a href="/login">登录</a><a class="btn sm primary" href="/register">注册</a>';
+      const cfg = await ssoConfig();
+      const loginHref = cfg.enabled ? (cfg.authorizePath || '/api/sso/start') : '/login';
+      const regHref = cfg.enabled ? 'https://user.nymf.top/register' : '/register';
+      right = '<a href="' + loginHref + '">登录</a><a class="btn sm primary" href="' + regHref + '">注册</a>';
     }
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const themeBtn = '<button class="theme-btn" id="themeBtn" type="button" title="切换深浅色" aria-label="切换深浅色">' +
+      icon(isDark ? 'sun' : 'moon') + '</button>';
     el.innerHTML =
       '<a class="brand" href="/"><span class="logo"><img src="/assets/nanmo-crest.svg" alt="南模校徽"></span>南苑银杏</a>' +
       '<nav class="nav">' + links + '</nav>' +
-      '<div class="right">' + right + '</div>';
+      '<div class="right">' + themeBtn + right + '</div>';
+    const tb = document.getElementById('themeBtn');
+    if (tb) tb.onclick = () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem('ginkgo_theme', next); } catch (e) {}
+      tb.innerHTML = icon(next === 'dark' ? 'sun' : 'moon');
+    };
     // 移动端底部导航：复用同一份导航项，桌面由 CSS 隐藏
     let bottom = document.getElementById('bottomNav');
     if (u) {

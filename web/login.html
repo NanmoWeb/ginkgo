@@ -11,6 +11,10 @@
     .auth-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
     .auth-brand-name { font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
     .auth-brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .local-toggle { list-style: none; text-align: center; font-size: 12.5px; color: var(--muted); cursor: pointer; padding: 6px; margin: 16px 0 4px; }
+    .local-toggle::-webkit-details-marker { display: none; }
+    .local-toggle:hover { color: var(--ink); }
+    details[open] > .local-toggle { margin-bottom: 14px; }
   </style>
 </head>
 <body>
@@ -24,19 +28,19 @@
       </div>
     </div>
     <div class="card">
-      <h1>欢迎回来</h1>
-      <p class="lead">登录以继续访问你的账号</p>
-      <form id="loginForm">
-        <label class="field"><span>用户名</span><input id="username" autocomplete="username" required></label>
-        <label class="field"><span>密码</span><input id="password" type="password" autocomplete="current-password" required></label>
-        <button class="btn primary" style="width:100%" type="submit">登录</button>
-      </form>
-      <div id="ssoBox" style="display:none">
-        <div class="divider">或使用南模学生 ID</div>
-        <a class="sso-btn" id="ssoBtn" href="#">使用南模学生 ID 登录</a>
-      </div>
-      <div class="divider">还没有账号？</div>
-      <a class="btn" style="width:100%" href="/register">去注册</a>
+      <h1>登录</h1>
+      <p class="lead">请登录以访问南苑银杏</p>
+      <a class="btn primary" id="ssoBtn" style="width:100%;display:none" href="/api/sso/start">使用南模学生 ID 登录</a>
+      <details id="localBox" open>
+        <summary class="local-toggle">使用站内账号登录</summary>
+        <form id="loginForm">
+          <label class="field"><span>用户名</span><input id="username" autocomplete="username" required></label>
+          <label class="field"><span>密码</span><input id="password" type="password" autocomplete="current-password" required></label>
+          <button class="btn primary" style="width:100%" type="submit">登录</button>
+        </form>
+        <div class="divider">还没有账号？</div>
+        <a class="btn" style="width:100%" href="/register">去注册</a>
+      </details>
     </div>
   </main>
   <script src="/assets/app.js"></script>
@@ -44,15 +48,19 @@
     Ginkgo.renderTopbar('login');
     const { api, toast } = Ginkgo;
 
-    // SSO 按钮：按后端配置决定是否显示
+    // SSO 启用时以南模学生 ID 为主入口，站内账号折叠为兜底
     api('/api/sso/config').then(cfg => {
       if (cfg.enabled) {
-        document.getElementById('ssoBox').style.display = 'block';
-        document.getElementById('ssoBtn').href = cfg.authorizePath;
-        document.getElementById('ssoBtn').textContent = '使用南模学生 ID 登录';
+        document.getElementById('ssoBtn').style.display = 'flex';
+        document.getElementById('ssoBtn').href = cfg.authorizePath || '/api/sso/start';
+        document.getElementById('localBox').removeAttribute('open');
+        document.querySelector('#localBox a[href="/register"]').href = 'https://user.nymf.top/register';
       }
     }).catch(() => {});
 
+    // 只接受站内单斜杠开头的路径，避免开放重定向
+    const nextParam = new URLSearchParams(location.search).get('next') || '';
+    const next = /^\/[a-zA-Z0-9_\-/]*$/.test(nextParam) && !nextParam.startsWith('//') ? nextParam : '/dashboard';
     document.getElementById('loginForm').onsubmit = async (e) => {
       e.preventDefault();
       const btn = e.target.querySelector('button');
@@ -65,7 +73,7 @@
             password: document.getElementById('password').value
           }
         });
-        location.href = '/dashboard';
+        location.href = next;
       } catch (err) {
         toast(err.message);
         btn.disabled = false;

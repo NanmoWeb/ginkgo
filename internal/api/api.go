@@ -31,6 +31,7 @@ type API struct {
 	uploadDir     string
 	sso           *SSOClient
 	secureCookies bool
+	cookieDomain  string
 	loginLimiter  *rateLimiter
 	regLimiter    *rateLimiter
 	ticketLimiter *rateLimiter
@@ -51,6 +52,7 @@ func New(st *store.Store, sessions *auth.SessionManager, dataDir string) (*API, 
 	return &API{
 		store: st, sessions: sessions, uploadDir: uploadDir, sso: sso,
 		secureCookies: secure,
+		cookieDomain:  strings.TrimSpace(os.Getenv("GINKGO_COOKIE_DOMAIN")),
 		loginLimiter:  newRateLimiter(),
 		regLimiter:    newRateLimiter(),
 		ticketLimiter: newRateLimiter(),
@@ -59,7 +61,7 @@ func New(st *store.Store, sessions *auth.SessionManager, dataDir string) (*API, 
 
 func (a *API) cookie(name, value string, maxAge int, expires time.Time) *http.Cookie {
 	return &http.Cookie{
-		Name: name, Value: value, Path: "/",
+		Name: name, Value: value, Path: "/", Domain: a.cookieDomain,
 		HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Secure: a.secureCookies, MaxAge: maxAge, Expires: expires,
 	}
@@ -73,7 +75,7 @@ func redact(u model.PublicUser) model.PublicUser {
 }
 
 func visibleList(list []model.PublicUser, me *model.User) []model.PublicUser {
-	if me.Role == "admin" {
+	if me.IsStaff() {
 		return list
 	}
 	out := make([]model.PublicUser, len(list))
@@ -254,7 +256,7 @@ func (a *API) handleLogin(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnauthorized, "用户名或密码错误")
 		return
 	}
-	token, err := a.sessions.Create(u.ID, parseDevice(r), clientIP(r))
+	token, err := a.sessions.Create(u.ID, parseDevice(r), sessionIP(r))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "创建会话失败")
 		return
@@ -710,8 +712,8 @@ func (a *API) handleAdminRequests(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
-	if u.Role != "admin" {
-		fail(w, http.StatusForbidden, "需要管理员权限")
+	if !u.IsStaff() {
+		fail(w, http.StatusForbidden, "需要教职工权限")
 		return
 	}
 	ok(w, a.store.AllRequests())
@@ -733,8 +735,8 @@ func (a *API) handleReviewRequest(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
-	if u.Role != "admin" {
-		fail(w, http.StatusForbidden, "需要管理员权限")
+	if !u.IsStaff() {
+		fail(w, http.StatusForbidden, "需要教职工权限")
 		return
 	}
 	var req reviewReq
@@ -830,7 +832,7 @@ func (a *API) handleUsers(w http.ResponseWriter, r *http.Request) {
 			if onlineOnly && !u.Online {
 				continue
 			}
-			if q != "" && !matchUser(u, q, me.Role == "admin") {
+			if q != "" && !matchUser(u, q, me.IsStaff()) {
 				continue
 			}
 			filtered = append(filtered, u)
@@ -959,8 +961,8 @@ func (a *API) handleNotices(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		ok(w, a.store.Notices())
 	case http.MethodPost:
-		if u.Role != "admin" {
-			fail(w, http.StatusForbidden, "需要管理员权限")
+		if !u.IsStaff() {
+			fail(w, http.StatusForbidden, "需要教职工权限")
 			return
 		}
 		var req noticeReq
@@ -1011,23 +1013,27 @@ func (a *API) handleTickets(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		if id := strings.TrimSpace(r.URL.Query().Get("id")); id != "" {
 			t, found := a.store.TicketByID(id)
-			if !found || (t.UserID != u.ID && u.Role != "admin") {
+			if !found || (t.UserID != u.ID && !u.IsStaff()) {
 				fail(w, http.StatusNotFound, "工单不存在")
 				return
 			}
 			ok(w, t)
 			return
 		}
-		var list []model.Ticket
-		if r.URL.Query().Get("all") == "1" && u.Role == "admin" {
-			list = a.store.AllTickets()
-		} else {
-			list = a.store.TicketsForUser(u.ID)
+		q := r.URL.Query()
+		userID := u.ID
+		if q.Get("all") == "1" && u.IsStaff() {
+			userID = ""
 		}
-		if list == nil {
-			list = []model.Ticket{}
+		page, _ := strconv.Atoi(q.Get("page"))
+		size, _ := strconv.Atoi(q.Get("size"))
+		if size > 50 {
+			size = 50
 		}
-		ok(w, map[string]interface{}{"list": list})
+		list, total := a.store.FilterTickets(userID, q.Get("status"), q.Get("category"), q.Get("q"), page, size)
+		ok(w, map[string]interface{}{
+			"list": list, "total": total, "page": max(1, page), "size": firstPositive(size, 12),
+		})
 
 	case http.MethodPost:
 		key := u.ID
@@ -1086,12 +1092,16 @@ func (a *API) handleTicketReply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t, found := a.store.TicketByID(req.ID)
-	if !found || (t.UserID != u.ID && u.Role != "admin") {
+	if !found || (t.UserID != u.ID && !u.IsStaff()) {
 		fail(w, http.StatusNotFound, "工单不存在")
 		return
 	}
 	if t.Status == "closed" {
 		fail(w, http.StatusConflict, "工单已关闭，请先重新打开")
+		return
+	}
+	if t.Status == "locked" && u.Role != "admin" {
+		fail(w, http.StatusConflict, "工单已锁定，仅管理员可回复")
 		return
 	}
 	updated, err := a.store.AddTicketReply(req.ID, u, req.Content)
@@ -1103,7 +1113,7 @@ func (a *API) handleTicketReply(w http.ResponseWriter, r *http.Request) {
 	ok(w, updated)
 }
 
-// handleTicketStatus: 提交人或管理员开关工单。
+// handleTicketStatus: 提交人或管理员变更工单状态（open / closed / locked）。
 func (a *API) handleTicketStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		fail(w, http.StatusMethodNotAllowed, "仅支持 POST")
@@ -1119,16 +1129,24 @@ func (a *API) handleTicketStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.ID = strings.TrimSpace(req.ID)
-	if req.Status != "open" && req.Status != "closed" {
-		fail(w, http.StatusBadRequest, "status 须为 open 或 closed")
+	if req.Status != "open" && req.Status != "closed" && req.Status != "locked" {
+		fail(w, http.StatusBadRequest, "status 须为 open、closed 或 locked")
 		return
 	}
 	t, found := a.store.TicketByID(req.ID)
-	if !found || (t.UserID != u.ID && u.Role != "admin") {
+	if !found || (t.UserID != u.ID && !u.IsStaff()) {
 		fail(w, http.StatusNotFound, "工单不存在")
 		return
 	}
-	updated, err := a.store.SetTicketStatus(req.ID, req.Status)
+	if req.Status == "locked" && u.Role != "admin" {
+		fail(w, http.StatusForbidden, "仅管理员可锁定工单")
+		return
+	}
+	if t.Status == "locked" && u.Role != "admin" {
+		fail(w, http.StatusForbidden, "工单已锁定，仅管理员可变更状态")
+		return
+	}
+	updated, err := a.store.SetTicketStatus(req.ID, req.Status, u.Nickname)
 	if err != nil {
 		log.Printf("ticket status: %v", err)
 		fail(w, http.StatusInternalServerError, "操作失败")
@@ -1142,4 +1160,18 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+func max(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func firstPositive(v, fallback int) int {
+	if v > 0 {
+		return v
+	}
+	return fallback
 }

@@ -2,215 +2,358 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>工单与反馈 · 南苑银杏</title>
+  <title>工单 · 支持与反馈 · 南苑银杏</title>
   <link rel="stylesheet" href="/assets/app.css">
   <link rel="stylesheet" href="/assets/tailwind.css">
 </head>
 <body>
-  <header class="topbar" id="topbar"></header>
-  <main class="container">
+  <header class="tk-header">
+    <div class="inner">
+      <a class="tk-brand" href="/">
+        <img src="/assets/nanmo-crest.svg" alt="">
+        <span>南苑银杏</span><span class="sub">工单 · 支持与反馈</span>
+      </a>
+      <div class="spacer"></div>
+      <div class="user" id="tkUser"></div>
+    </div>
+  </header>
+
+  <main class="container" id="tkMain" style="display:none">
     <div class="page-head" style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap">
       <div>
-        <h1>工单与反馈</h1>
-        <p>问题反馈、功能建议或账号申诉，管理员会在这里回复你。</p>
+        <h1>支持与反馈</h1>
+        <p>问题反馈、功能建议、举报与账号申诉，管理员会在这里回复你。</p>
       </div>
-      <div class="row" style="gap:8px">
-        <div class="row" id="scopeTabs" style="display:none;gap:4px">
-          <button class="btn sm" id="tabMine">我的</button>
-          <button class="btn sm" id="tabAll">全部</button>
-        </div>
-        <button class="btn primary sm" id="newBtn">新建工单</button>
-      </div>
+      <button class="btn primary sm" id="newBtn">新建工单</button>
     </div>
+
+    <div class="tk-filters">
+      <div class="tk-tabs" id="scopeTabs" style="display:none">
+        <button data-scope="mine" class="active">我的工单</button>
+        <button data-scope="all">全部工单</button>
+      </div>
+      <input type="search" id="q" placeholder="搜索标题、内容或编号…">
+      <select id="category">
+        <option value="">全部类型</option>
+        <option value="feedback">问题反馈</option>
+        <option value="suggestion">功能建议</option>
+        <option value="appeal">账号申诉</option>
+        <option value="report">举报</option>
+        <option value="other">其他</option>
+      </select>
+      <select id="status">
+        <option value="">全部状态</option>
+        <option value="open">进行中</option>
+        <option value="closed">已关闭</option>
+        <option value="locked">已锁定</option>
+      </select>
+      <button class="btn sm" id="resetBtn">重置</button>
+    </div>
+
     <div id="ticketList" class="ticket-grid"></div>
+    <div class="tk-pager" id="pager"></div>
   </main>
+
+  <div id="tkGate"></div>
   <div class="modal-mask" id="modalMask" style="display:none"></div>
+
   <script src="/assets/app.js"></script>
   <script>
-    Ginkgo.renderTopbar('ticket');
-    const { api, escapeHtml, requireLogin, skeletonHTML, toast } = Ginkgo;
-    const categories = { feedback: '问题反馈', suggestion: '功能建议', appeal: '账号申诉', other: '其他' };
-    const fmt = s => (s || '').slice(0, 16).replace('T', ' ');
-    function ago(s) {
-      if (!s) return '';
-      const t = new Date(s.replace(' ', 'T')).getTime();
-      if (isNaN(t)) return fmt(s);
-      const d = Math.floor((Date.now() - t) / 1000);
-      if (d < 60) return '刚刚';
-      if (d < 3600) return Math.floor(d / 60) + ' 分钟前';
-      if (d < 86400) return Math.floor(d / 3600) + ' 小时前';
-      if (d < 86400 * 30) return Math.floor(d / 86400) + ' 天前';
-      return fmt(s).slice(0, 10);
-    }
-    const titleOf = t => {
-      const first = (t.content || '').split('\n').find(x => x.trim()) || '工单';
-      return first.length > 48 ? first.slice(0, 48) + '…' : first;
-    };
-    const statusTag = t => t.status === 'closed'
-      ? '<span class="tag">已关闭</span>'
-      : '<span class="tag red">进行中</span>';
-    let me = null, tickets = [], showAll = new URLSearchParams(location.search).get('all') === '1', currentId = null;
+    (() => {
+      const { api, toast, escapeHtml, avatarHTML, skeletonHTML, currentUser } = Ginkgo;
+      const categories = {
+        feedback: '问题反馈', suggestion: '功能建议', appeal: '账号申诉',
+        report: '举报', other: '其他'
+      };
+      const catDesc = {
+        feedback: '报告使用南苑银杏时遇到的问题',
+        suggestion: '提出希望新增或改进的功能',
+        appeal: '账号被封禁或身份信息需要核对时提交',
+        report: '举报违规用户或内容',
+        other: '不属于以上分类的其他问题'
+      };
+      const fmt = s => (s || '').slice(0, 16).replace('T', ' ');
+      function ago(s) {
+        if (!s) return '';
+        const t = new Date(s.replace(' ', 'T')).getTime();
+        if (isNaN(t)) return fmt(s);
+        const d = Math.floor((Date.now() - t) / 1000);
+        if (d < 60) return '刚刚';
+        if (d < 3600) return Math.floor(d / 60) + ' 分钟前';
+        if (d < 86400) return Math.floor(d / 3600) + ' 小时前';
+        if (d < 86400 * 30) return Math.floor(d / 86400) + ' 天前';
+        return fmt(s).slice(0, 10);
+      }
+      const titleOf = t => {
+        const first = (t.content || '').split('\n').find(x => x.trim()) || '工单';
+        return first.length > 48 ? first.slice(0, 48) + '…' : first;
+      };
+      const statusTag = t => t.status === 'closed'
+        ? '<span class="tag">已关闭</span>'
+        : t.status === 'locked'
+          ? '<span class="tag gray">已锁定</span>'
+          : '<span class="tag red">进行中</span>';
 
-    function openModal(html) {
-      const mask = document.getElementById('modalMask');
-      mask.innerHTML = html;
-      mask.style.display = 'flex';
-      document.body.style.overflow = 'hidden';
-    }
-    function closeModal() {
-      const mask = document.getElementById('modalMask');
-      mask.style.display = 'none';
-      mask.innerHTML = '';
-      document.body.style.overflow = '';
-      currentId = null;
-    }
-    document.getElementById('modalMask').addEventListener('click', e => {
-      if (e.target.id === 'modalMask' || e.target.closest('[data-close]')) closeModal();
-    });
+      let me = null, tickets = [], total = 0, page = 1, size = 12;
+      let showAll = new URLSearchParams(location.search).get('all') === '1';
+      let currentId = null, timer = null;
+
+      const qs = () => {
+        const p = new URLSearchParams();
+        p.set('page', page); p.set('size', size);
+        if (showAll && me && me.role === 'admin') p.set('all', '1');
+        const s = document.getElementById('status').value;
+        const c = document.getElementById('category').value;
+        const q = document.getElementById('q').value.trim();
+        if (s) p.set('status', s);
+        if (c) p.set('category', c);
+        if (q) p.set('q', q);
+        return p.toString();
+      };
+
+      function openModal(html) {
+        const mask = document.getElementById('modalMask');
+        mask.innerHTML = html;
+        mask.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+      }
+      function closeModal() {
+        const mask = document.getElementById('modalMask');
+        mask.style.display = 'none'; mask.innerHTML = '';
+        document.body.style.overflow = '';
+        currentId = null;
+      }
+      document.getElementById('modalMask').addEventListener('click', e => {
+        if (e.target.id === 'modalMask' || e.target.closest('[data-close]')) closeModal();
+      });
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && currentId !== null) closeModal();
+      if (e.key === 'Escape' && document.getElementById('modalMask').style.display === 'flex') closeModal();
     });
 
-    function cardHTML(t) {
-      const who = showAll && me.role === 'admin'
-        ? '<span>' + escapeHtml(t.username) + '</span><span>·</span>' : '';
-      const n = (t.replies || []).length;
-      return '<button class="ticket-card" data-id="' + t.id + '">' +
-        '<div class="chips">' +
-          '<span class="tag">' + escapeHtml(categories[t.category] || '其他') + '</span>' +
-          statusTag(t) +
-          '<span class="d">' + ago(t.updatedAt || t.createdAt) + '</span>' +
-        '</div>' +
-        '<div class="ttl">' + escapeHtml(titleOf(t)) + '</div>' +
-        '<div class="meta">#' + t.id + (n ? ' · ' + n + ' 条消息' : '') + '</div>' +
-        '<div class="foot">' + who + '<span>最后活动于 ' + fmt(t.updatedAt || t.createdAt) + '</span></div>' +
-      '</button>';
-    }
+      function gateHTML() {
+        return '<div class="tk-gate">' +
+          '<img src="/assets/nanmo-crest.svg" alt="">' +
+          '<h1>工单与支持</h1>' +
+          '<p>登录后可以提交问题反馈、功能建议、举报与账号申诉，并跟踪处理进度。</p>' +
+          '<div class="actions">' +
+            '<a class="primary" href="/login?next=' + encodeURIComponent('/ticket') + '">登录后提交工单</a>' +
+            '<a class="ghost" href="/login">前往南苑银杏登录</a>' +
+          '</div></div>';
+      }
 
-    function detailHTML(t) {
-      const replies = (t.replies || []).map(r =>
-        '<div class="msg-card">' +
-          '<div class="who">' +
-            '<span class="t">' + escapeHtml(r.author) +
-              (r.role === 'admin' ? ' <span class="tag red">管理员</span>' : '') + '</span>' +
-            '<span class="d">' + fmt(r.createdAt) + '</span>' +
+      function cardHTML(t) {
+        const who = showAll && me.role === 'admin'
+          ? '<span>' + escapeHtml(t.username) + '</span><span>·</span>' : '';
+        const n = (t.replies || []).length;
+        return '<button class="ticket-card" data-id="' + t.id + '">' +
+          '<div class="chips">' +
+            '<span class="tag">' + escapeHtml(categories[t.category] || '其他') + '</span>' +
+            statusTag(t) +
+            '<span class="d">' + ago(t.updatedAt || t.createdAt) + '</span>' +
           '</div>' +
-          '<div class="body">' + escapeHtml(r.content) + '</div>' +
-        '</div>').join('');
-      return '<div class="modal" role="dialog" aria-modal="true">' +
-        '<div class="modal-head">' +
-          '<h2>' + escapeHtml(categories[t.category] || '其他') + ' ' + statusTag(t) + '</h2>' +
-          '<button class="modal-close" data-close aria-label="关闭">×</button>' +
-        '</div>' +
-        '<div class="modal-body">' +
-          '<div class="msg-card" style="margin-top:0">' +
+          '<div class="ttl">' + escapeHtml(titleOf(t)) + '</div>' +
+          '<div class="meta">#' + t.id + (n ? ' · ' + n + ' 条消息' : '') + '</div>' +
+          '<div class="foot">' + who + '<span>最后活动于 ' + fmt(t.updatedAt || t.createdAt) + '</span></div>' +
+        '</button>';
+      }
+
+      function timelineHTML(t) {
+        const msgs = (t.replies || []).map(r =>
+          '<div class="msg-card">' +
+            '<div class="who">' +
+              '<span class="t">' + escapeHtml(r.author) +
+                (r.role === 'admin' ? ' <span class="tag red">管理员</span>' : '') + '</span>' +
+              '<span class="d">' + fmt(r.createdAt) + '</span>' +
+            '</div>' +
+            '<div class="body">' + escapeHtml(r.content) + '</div>' +
+          '</div>').join('');
+        const events = (t.events || []).slice(1).map(ev =>
+          '<div class="tl-event"><span>' + escapeHtml(ev.actor || '系统') + ' ' +
+            escapeHtml(modelEventLabel(ev.action)) + '</span>' +
+            '<span class="sep">' + fmt(ev.createdAt) + '</span></div>').join('');
+        return '<div class="msg-card" style="margin-top:0">' +
             '<div class="who"><span class="sub">#' + t.id + ' · ' + escapeHtml(t.username) + '</span>' +
               '<span class="d">' + fmt(t.createdAt) + '</span></div>' +
             '<div class="body">' + escapeHtml(t.content) + '</div>' +
-          '</div>' +
-          replies +
-        '</div>' +
-        '<div class="modal-foot">' +
-          (t.status === 'open'
-            ? '<div class="row reply-row grow"><input class="reply-input" id="replyInput" placeholder="补充说明或回复…" maxlength="1000">' +
+          '</div>' + msgs + (events ? '<div style="margin-top:10px">' + events + '</div>' : '');
+      }
+
+      function modelEventLabel(a) {
+        return { closed: '关闭了工单', reopened: '重新打开了工单', locked: '锁定了工单', unlocked: '解锁了工单' }[a] || a;
+      }
+
+      function detailHTML(t) {
+        const isAdmin = me.role === 'admin';
+        let foot = '';
+        if (t.status === 'open') {
+          foot = '<div class="row reply-row grow"><input class="reply-input" id="replyInput" placeholder="补充说明或回复…" maxlength="1000">' +
+            '<button class="btn sm primary" id="replyBtn">回复</button>' +
+            '<button class="btn sm status-btn" data-status="closed">关闭</button>' +
+            (isAdmin ? '<button class="btn sm status-btn" data-status="locked">锁定</button>' : '') + '</div>';
+        } else if (t.status === 'locked') {
+          foot = isAdmin
+            ? '<div class="row reply-row grow"><input class="reply-input" id="replyInput" placeholder="管理员回复…" maxlength="1000">' +
               '<button class="btn sm primary" id="replyBtn">回复</button>' +
-              '<button class="btn sm" id="statusBtn" data-status="closed">关闭</button></div>'
-            : '<div class="grow sub">工单已关闭</div>' +
-              '<button class="btn sm" id="statusBtn" data-status="open">重新打开</button>') +
-        '</div>' +
-      '</div>';
-    }
-
-    function newHTML() {
-      return '<div class="modal" role="dialog" aria-modal="true" style="max-width:480px">' +
-        '<div class="modal-head"><h2>新建工单</h2><button class="modal-close" data-close aria-label="关闭">×</button></div>' +
-        '<form id="ticketForm">' +
-          '<div class="modal-body">' +
-            '<label class="field"><span>分类</span>' +
-              '<select id="category">' +
-                '<option value="feedback">问题反馈</option>' +
-                '<option value="suggestion">功能建议</option>' +
-                '<option value="appeal">账号申诉</option>' +
-                '<option value="other">其他</option>' +
-              '</select></label>' +
-            '<label class="field"><span>内容</span>' +
-              '<textarea id="content" maxlength="1000" placeholder="把遇到的问题或建议写清楚，方便我们处理"></textarea></label>' +
+              '<button class="btn sm status-btn" data-status="open">解锁</button></div>'
+            : '<div class="grow sub">工单已锁定，只有管理员可以继续回复</div>';
+        } else {
+          foot = '<div class="grow sub">工单已关闭，重新打开后可以继续回复</div>' +
+            '<button class="btn sm status-btn" data-status="open">重新打开</button>';
+        }
+        return '<div class="modal" role="dialog" aria-modal="true">' +
+          '<div class="modal-head">' +
+            '<h2>' + escapeHtml(categories[t.category] || '其他') + ' ' + statusTag(t) + '</h2>' +
+            '<button class="modal-close" data-close aria-label="关闭">×</button>' +
           '</div>' +
-          '<div class="modal-foot"><button type="button" class="btn sm" data-close>取消</button>' +
-            '<button class="btn primary sm" type="submit">提交</button></div>' +
-        '</form>' +
-      '</div>';
-    }
+          '<div class="modal-body">' + timelineHTML(t) + '</div>' +
+          '<div class="modal-foot">' + foot + '</div>' +
+        '</div>';
+      }
 
-    function bindDetail(t) {
-      const replyBtn = document.getElementById('replyBtn');
-      if (replyBtn) replyBtn.onclick = async () => {
-        const input = document.getElementById('replyInput');
-        const content = input ? input.value.trim() : '';
-        if (!content) { toast('先写点内容'); return; }
-        try {
-          await api('/api/tickets/reply', { method: 'POST', json: { id: t.id, content } });
-          toast('已回复');
-          await load();
-          openDetail(t.id);
-        } catch (e) { toast(e.message); }
-      };
-      const statusBtn = document.getElementById('statusBtn');
-      if (statusBtn) statusBtn.onclick = async () => {
-        try {
-          await api('/api/tickets/status', {
-            method: 'POST', json: { id: t.id, status: statusBtn.dataset.status }
-          });
-          toast(statusBtn.dataset.status === 'closed' ? '已关闭' : '已重新打开');
-          await load();
-          openDetail(t.id);
-        } catch (e) { toast(e.message); }
-      };
-    }
+      function newHTML() {
+        return '<div class="modal" role="dialog" aria-modal="true" style="max-width:480px">' +
+          '<div class="modal-head"><h2>新建工单</h2><button class="modal-close" data-close aria-label="关闭">×</button></div>' +
+          '<form id="ticketForm">' +
+            '<div class="modal-body">' +
+              '<label class="field"><span>分类</span>' +
+                '<select id="newCategory">' +
+                  '<option value="feedback">问题反馈</option>' +
+                  '<option value="suggestion">功能建议</option>' +
+                  '<option value="report">举报</option>' +
+                  '<option value="appeal">账号申诉</option>' +
+                  '<option value="other">其他</option>' +
+                '</select></label>' +
+              '<div class="sub" id="catDesc" style="margin:-4px 0 12px">' + catDesc.feedback + '</div>' +
+              '<label class="field"><span>内容</span>' +
+                '<textarea id="newContent" maxlength="1000" placeholder="把遇到的问题或建议写清楚，方便我们处理"></textarea></label>' +
+              '<div class="sub" style="margin-top:-4px">提交后可在工单详情中继续补充信息，管理员回复会显示在时间线中。</div>' +
+            '</div>' +
+            '<div class="modal-foot"><button type="button" class="btn sm" data-close>取消</button>' +
+              '<button class="btn primary sm" type="submit">提交工单</button></div>' +
+          '</form>' +
+        '</div>';
+      }
 
-    async function openDetail(id) {
-      const t = tickets.find(x => x.id === id);
-      if (!t) return;
-      currentId = id;
-      openModal(detailHTML(t));
-      bindDetail(t);
-    }
-
-    async function load(skel) {
-      const el = document.getElementById('ticketList');
-      if (skel) el.innerHTML = skeletonHTML('cards', 4);
-      const d = await api('/api/tickets' + (showAll && me.role === 'admin' ? '?all=1' : ''));
-      tickets = d.list || [];
-      document.getElementById('tabMine').className = 'btn sm' + (showAll && me.role === 'admin' ? '' : ' primary');
-      document.getElementById('tabAll').className = 'btn sm' + (showAll && me.role === 'admin' ? ' primary' : '');
-      if (!tickets.length) { el.innerHTML = '<div class="empty">还没有工单</div>'; return; }
-      el.innerHTML = tickets.map(cardHTML).join('');
-      el.querySelectorAll('.ticket-card').forEach(card => {
-        card.onclick = () => openDetail(card.dataset.id);
-      });
-    }
-
-    (async () => {
-      me = await requireLogin(); if (!me) return;
-      if (me.role === 'admin') document.getElementById('scopeTabs').style.display = 'flex';
-      document.getElementById('newBtn').onclick = () => {
-        openModal(newHTML());
-        document.getElementById('ticketForm').onsubmit = async e => {
-          e.preventDefault();
-          const category = document.getElementById('category').value;
-          const content = document.getElementById('content').value.trim();
+      function bindDetail(t) {
+        const replyBtn = document.getElementById('replyBtn');
+        if (replyBtn) replyBtn.onclick = async () => {
+          const input = document.getElementById('replyInput');
+          const content = input ? input.value.trim() : '';
+          if (!content) { toast('先写点内容'); return; }
           try {
-            await api('/api/tickets', { method: 'POST', json: { category, content } });
-            closeModal();
-            toast('工单已提交');
-            await load();
-          } catch (err) { toast(err.message); }
+            await api('/api/tickets/reply', { method: 'POST', json: { id: t.id, content } });
+            toast('回复已发送');
+            await load(); openDetail(t.id);
+          } catch (e) { toast(e.message); }
         };
-      };
-      document.getElementById('tabMine').onclick = () => { showAll = false; load(true); };
-      document.getElementById('tabAll').onclick = () => { showAll = true; load(true); };
-      await load(true);
-    })().catch(e => toast(e.message));
+        document.querySelectorAll('.modal-foot .status-btn').forEach(btn => {
+          btn.onclick = async () => {
+            try {
+              await api('/api/tickets/status', {
+                method: 'POST', json: { id: t.id, status: btn.dataset.status }
+              });
+              toast({ closed: '已关闭', locked: '已锁定', open: '已重新打开' }[btn.dataset.status] || '已更新');
+              await load(); openDetail(t.id);
+            } catch (e) { toast(e.message); }
+          };
+        });
+      }
+
+      async function openDetail(id) {
+        const t = tickets.find(x => x.id === id);
+        if (!t) {
+          try {
+            const d = await api('/api/tickets?id=' + encodeURIComponent(id));
+            currentId = id; openModal(detailHTML(d)); bindDetail(d);
+          } catch (e) { toast(e.message); }
+          return;
+        }
+        currentId = id;
+        openModal(detailHTML(t));
+        bindDetail(t);
+      }
+
+      function renderPager() {
+        const el = document.getElementById('pager');
+        const pages = Math.max(1, Math.ceil(total / size));
+        if (total === 0) { el.innerHTML = ''; return; }
+        el.innerHTML =
+          '<button class="btn sm" id="prevPage" ' + (page <= 1 ? 'disabled' : '') + '>上一页</button>' +
+          '<span>第 ' + page + ' / ' + pages + ' 页 · 共 ' + total + ' 条</span>' +
+          '<button class="btn sm" id="nextPage" ' + (page >= pages ? 'disabled' : '') + '>下一页</button>';
+        document.getElementById('prevPage').onclick = () => { if (page > 1) { page--; load(true); } };
+        document.getElementById('nextPage').onclick = () => { if (page < pages) { page++; load(true); } };
+      }
+
+      async function load(skel) {
+        const el = document.getElementById('ticketList');
+        if (skel) el.innerHTML = skeletonHTML('cards', 4);
+        const d = await api('/api/tickets?' + qs());
+        tickets = d.list || []; total = d.total || 0;
+        document.querySelectorAll('#scopeTabs button').forEach(b => {
+          b.className = b.dataset.scope === (showAll && me.role === 'admin' ? 'all' : 'mine') ? 'active' : '';
+        });
+        if (!tickets.length) {
+          el.innerHTML = '<div class="tk-empty" style="grid-column:1/-1"><h3>暂无工单</h3><p>' +
+            (page > 1 ? '这一页没有内容，返回上一页看看。' : '没有找到匹配的工单，试试调整筛选条件或提交第一个工单。') +
+            '</p></div>';
+        } else {
+          el.innerHTML = tickets.map(cardHTML).join('');
+          el.querySelectorAll('.ticket-card').forEach(card => {
+            card.onclick = () => openDetail(card.dataset.id);
+          });
+        }
+        renderPager();
+      }
+
+      (async () => {
+        me = await currentUser();
+        if (!me) {
+          document.getElementById('tkGate').innerHTML = gateHTML();
+          return;
+        }
+        document.getElementById('tkMain').style.display = 'block';
+        document.getElementById('tkUser').innerHTML =
+          avatarHTML(me) +
+          '<a href="/profile">' + escapeHtml(me.nickname || me.username) + '</a>' +
+          '<span>·</span><button id="logoutBtn">退出</button>';
+        document.getElementById('logoutBtn').onclick = async () => {
+          try { await api('/api/logout', { method: 'POST' }); } catch (e) {}
+          location.href = '/ticket';
+        };
+        if (me.role === 'admin') document.getElementById('scopeTabs').style.display = 'inline-flex';
+
+        document.getElementById('newBtn').onclick = () => {
+          openModal(newHTML());
+          const sel = document.getElementById('newCategory');
+          const desc = document.getElementById('catDesc');
+          sel.onchange = () => { desc.textContent = catDesc[sel.value] || ''; };
+          document.getElementById('ticketForm').onsubmit = async e => {
+            e.preventDefault();
+            const category = sel.value;
+            const content = document.getElementById('newContent').value.trim();
+            try {
+              await api('/api/tickets', { method: 'POST', json: { category, content } });
+              closeModal(); toast('工单已提交'); page = 1; await load();
+            } catch (err) { toast(err.message); }
+          };
+        };
+        document.querySelectorAll('#scopeTabs button').forEach(b => {
+          b.onclick = () => { showAll = b.dataset.scope === 'all'; page = 1; load(true); };
+        });
+        const onFilter = () => { clearTimeout(timer); timer = setTimeout(() => { page = 1; load(true); }, 220); };
+        document.getElementById('q').oninput = onFilter;
+        document.getElementById('category').onchange = onFilter;
+        document.getElementById('status').onchange = onFilter;
+        document.getElementById('resetBtn').onclick = () => {
+          document.getElementById('q').value = '';
+          document.getElementById('category').value = '';
+          document.getElementById('status').value = '';
+          page = 1; load(true);
+        };
+        await load(true);
+      })().catch(e => toast(e.message));
+    })();
   </script>
 </body>
 </html>

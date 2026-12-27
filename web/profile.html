@@ -16,6 +16,8 @@
     document.getElementById('profileCard').innerHTML = Ginkgo.skeletonHTML('profile');
     Ginkgo.renderTopbar('profile');
     const { api, avatarHTML, escapeHtml, requireLogin, levelBarHTML } = Ginkgo;
+    const SCHOOL_NAMES = { fdfz: '复旦附中' };
+    const schoolLabel = (id) => SCHOOL_NAMES[id] || id || '';
     (async () => {
       const me = await requireLogin(); if (!me) return;
       const id = new URLSearchParams(location.search).get('id');
@@ -38,7 +40,9 @@
             '<p style="color:var(--muted);margin:10px 0">' + escapeHtml(user.signature || '这个人很低调，什么也没写。') + '</p>' +
             '<div><span class="lv-badge">Lv.' + user.level + '</span> ' +
               (user.online ? '<span class="tag red">在线</span>' : '<span class="tag">离线</span>') +
-              (user.streak > 1 ? ' <span class="tag">连续签到 ' + user.streak + ' 天</span>' : '') + '</div>' +
+              (user.streak > 1 ? ' <span class="tag">连续签到 ' + user.streak + ' 天</span>' : '') +
+              (user.schoolId ? ' <span class="tag">' + escapeHtml(schoolLabel(user.schoolId)) + '</span>' : '') +
+              (user.isRep ? ' <span class="tag">试点负责人</span>' : '') + '</div>' +
             '<div style="max-width:320px;margin-top:8px">' + levelBarHTML(user) + '</div>' +
           '</div>' +
           (own ? '<a class="btn sm" href="/settings">编辑资料</a>' : '') +
@@ -46,7 +50,9 @@
         '<div class="divider"></div>' +
         '<div class="grid cols-2">' +
           '<div><div class="sub">用户名</div><div>' + escapeHtml(user.username) + '</div></div>' +
-          '<div><div class="sub">学号</div><div>' + escapeHtml(user.studentNo || '—') + '</div></div>' +
+          (user.schoolId
+            ? '<div><div class="sub">学校</div><div>' + escapeHtml(schoolLabel(user.schoolId)) + '</div></div>'
+            : '<div><div class="sub">学号</div><div>' + escapeHtml(user.studentNo || '—') + '</div></div>') +
           '<div><div class="sub">真实姓名</div><div>' + escapeHtml(user.realName || '—') + '</div></div>' +
           '<div><div class="sub">毕业届</div><div>' + escapeHtml(user.gradYear || '—') + '</div></div>' +
           '<div><div class="sub">班级</div><div>' + escapeHtml(user.className || '—') + '</div></div>' +

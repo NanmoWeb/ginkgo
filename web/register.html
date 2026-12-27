@@ -11,6 +11,10 @@
     .auth-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
     .auth-brand-name { font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
     .auth-brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .local-toggle { list-style: none; text-align: center; font-size: 12.5px; color: var(--muted); cursor: pointer; padding: 6px; margin: 16px 0 4px; }
+    .local-toggle::-webkit-details-marker { display: none; }
+    .local-toggle:hover { color: var(--ink); }
+    details[open] > .local-toggle { margin-bottom: 14px; }
   </style>
 </head>
 <body>
@@ -25,7 +29,10 @@
     </div>
     <div class="card">
       <h1>注册</h1>
-      <p class="lead">加入南苑银杏，面向全校开放</p>
+      <p class="lead">本校凭学号建档，外校凭一次性邀请码试点加入</p>
+      <a class="btn primary" id="ssoBtn" style="width:100%;display:none;margin-bottom:6px" href="https://user.nymf.top/register">使用南模学生 ID 注册</a>
+      <details id="localBox" open>
+        <summary class="local-toggle">使用站内账号注册</summary>
       <form id="regForm">
         <label class="field"><span class="required">用户名</span><input id="username" autocomplete="username" required><div class="hint">3–20 字符，注册后不可修改</div></label>
         <label class="field"><span class="required">密码</span><input id="password" type="password" autocomplete="new-password" required><div class="hint">至少 6 位</div></label>
@@ -37,13 +44,21 @@
         <button class="btn primary" style="width:100%" type="submit">注册</button>
       </form>
       <div class="divider">已有账号？</div>
-      <a class="btn" style="width:100%" href="/login">去登录</a>
+      <a class="btn" id="loginLink" style="width:100%" href="/login">去登录</a>
+      </details>
     </div>
   </main>
   <script src="/assets/app.js"></script>
   <script>
     Ginkgo.renderTopbar('register');
     const { api, toast } = Ginkgo;
+    api('/api/sso/config').then(cfg => {
+      if (cfg.enabled) {
+        document.getElementById('ssoBtn').style.display = 'flex';
+        document.getElementById('localBox').removeAttribute('open');
+        document.getElementById('loginLink').href = cfg.authorizePath || '/api/sso/start';
+      }
+    }).catch(() => {});
     document.getElementById('regForm').onsubmit = async (e) => {
       e.preventDefault();
       const btn = e.target.querySelector('button');

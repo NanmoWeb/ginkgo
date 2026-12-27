@@ -10,7 +10,7 @@
   <header class="topbar" id="topbar"></header>
   <main class="container">
     <div class="page-head"><h1>管理</h1><p>站点管理概览</p></div>
-    <div id="denied" class="card" style="display:none">需要管理员权限。</div>
+    <div id="denied" class="card" style="display:none">需要教职工权限。</div>
     <div id="panel" style="display:none">
       <div class="grid cols-3" id="stats"></div>
       <div class="card mt">
@@ -72,7 +72,7 @@
           '<td style="padding:8px 0">' + escapeHtml(u.nickname) + '</td>' +
           '<td>' + escapeHtml(u.username) + '</td>' +
           '<td>' + (u.studentNo ? escapeHtml(u.studentNo) + ' / ' : '') + escapeHtml(u.gradYear) + ' / ' + escapeHtml(u.className) + '</td>' +
-          '<td>' + (u.role === 'admin' ? '<span class="tag red">管理员</span>' : '用户') + '</td>' +
+          '<td>' + (u.role === 'admin' ? '<span class="tag red">管理员</span>' : '学生') + '</td>' +
           '<td>' + (u.online ? '在线' : '离线') + '</td>' +
         '</tr>').join('');
 

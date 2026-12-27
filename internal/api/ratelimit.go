@@ -3,6 +3,7 @@ package api
 import (
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -60,6 +61,18 @@ func clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
+	}
+	return host
+}
+
+// sessionIP 用于设备/登录记录展示：反代（本机回环）才采信 X-Real-IP，
+// 由 OpenResty 覆盖该头，外部直连时伪造无效。限流仍用 clientIP。
+func sessionIP(r *http.Request) string {
+	host := clientIP(r)
+	if host == "127.0.0.1" || host == "::1" {
+		if real := strings.TrimSpace(r.Header.Get("X-Real-IP")); real != "" {
+			return real
+		}
 	}
 	return host
 }

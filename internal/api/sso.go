@@ -47,20 +47,28 @@ type SSOClient struct {
 
 // SSOUser 是 IdP 返回的用户信息（经 ClaimMap 映射后的统一结构）。
 type SSOUser struct {
-	Sub      string `json:"sub"`
-	Username string `json:"username"`
-	Nickname string `json:"nickname"`
-	RealName string `json:"realName"`
+	Sub       string `json:"sub"`
+	Username  string `json:"username"`
+	Nickname  string `json:"nickname"`
+	RealName  string `json:"realName"`
+	StudentNo string `json:"studentNo"`
+	Role      string `json:"role"`
+	SchoolID  string `json:"schoolId"`
+	IsRep     bool   `json:"isRep"`
 }
 
 // ClaimMap 定义 userinfo JSON 字段到本地账户字段的映射。
-// 默认值已按 nm-account 的 userinfo 真实返回对齐：sub / username / real_name。
+// 默认值已按 nm-account 的 userinfo 真实返回对齐：sub / username / real_name / student_no / role。
 // 真实响应没有 nickname 字段，缺省时 SSO 回调会用 username 兜底昵称。
 type ClaimMap struct {
-	Username string // 默认 "username"
-	Nickname string // 默认 "nickname"（nm-account 不返回，可选）
-	RealName string // 默认 "real_name"（nm_user 表列名，下划线）
-	Sub      string // 默认 "sub"
+	Username  string // 默认 "username"
+	Nickname  string // 默认 "nickname"（nm-account 不返回，可选）
+	RealName  string // 默认 "real_name"（nm_user 表列名，下划线）
+	Sub       string // 默认 "sub"
+	StudentNo string // 默认 "student_no"（8 位学号，一人一档的锚点）
+	Role      string // 默认 "role"（admin / teacher / user）
+	SchoolID  string // 默认 "school_id"（外校试点所属学校）
+	IsRep     string // 默认 "is_rep"（外校试点负责人）
 }
 
 // NewSSOClient 从环境变量读取配置。
@@ -82,10 +90,14 @@ func NewSSOClient() (*SSOClient, error) {
 		UserInfoPath:  normalizePath(getenv("GINKGO_SSO_USERINFO_PATH", "/oauth/userinfo")),
 		TokenInQuery:  tokenInQuery,
 		Claims: ClaimMap{
-			Username: getenv("GINKGO_SSO_CLAIM_USERNAME", "username"),
-			Nickname: getenv("GINKGO_SSO_CLAIM_NICKNAME", "nickname"),
-			RealName: getenv("GINKGO_SSO_CLAIM_REALNAME", "real_name"),
-			Sub:      getenv("GINKGO_SSO_CLAIM_SUB", "sub"),
+			Username:  getenv("GINKGO_SSO_CLAIM_USERNAME", "username"),
+			Nickname:  getenv("GINKGO_SSO_CLAIM_NICKNAME", "nickname"),
+			RealName:  getenv("GINKGO_SSO_CLAIM_REALNAME", "real_name"),
+			Sub:       getenv("GINKGO_SSO_CLAIM_SUB", "sub"),
+			StudentNo: getenv("GINKGO_SSO_CLAIM_STUDENTNO", "student_no"),
+			Role:      getenv("GINKGO_SSO_CLAIM_ROLE", "role"),
+			SchoolID:  getenv("GINKGO_SSO_CLAIM_SCHOOLID", "school_id"),
+			IsRep:     getenv("GINKGO_SSO_CLAIM_ISREP", "is_rep"),
 		},
 		http: &http.Client{Timeout: 10 * time.Second},
 	}
@@ -221,10 +233,18 @@ func (s *SSOClient) userInfo(token string) (*SSOUser, error) {
 		return ""
 	}
 	u := &SSOUser{
-		Sub:      str(s.Claims.Sub),
-		Username: str(s.Claims.Username),
-		Nickname: str(s.Claims.Nickname),
-		RealName: str(s.Claims.RealName),
+		Sub:       str(s.Claims.Sub),
+		Username:  str(s.Claims.Username),
+		Nickname:  str(s.Claims.Nickname),
+		RealName:  str(s.Claims.RealName),
+		StudentNo: str(s.Claims.StudentNo),
+		Role:      str(s.Claims.Role),
+		SchoolID:  str(s.Claims.SchoolID),
+	}
+	if b, ok := raw[s.Claims.IsRep].(bool); ok {
+		u.IsRep = b
+	} else if s, ok := raw[s.Claims.IsRep].(string); ok {
+		u.IsRep = s == "true" || s == "1"
 	}
 	if u.Username == "" {
 		return nil, fmt.Errorf("userinfo 缺少字段 %q（可用 GINKGO_SSO_CLAIM_USERNAME 调整映射）", s.Claims.Username)
@@ -289,25 +309,42 @@ func (a *API) ssoCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 查找或创建本地账号。本地账号以用户名与 IdP 对齐；
-	// 密码哈希用 !sso: 标记占位，表示该账号由统一登录托管、不设本地密码。
-	u := a.store.ByUsername(info.Username)
+	// 一人一档：以学号为锚点匹配本地账号，学号为空时才退回用户名。
+	// 这样 nm-account 的用户名（如 wjq0411）与 Ginkgo 既有学号账号（20290766）
+	// 会落到同一份档案，不会出现一人两号。
+	gradYear, className := deriveClass(info.StudentNo)
+	// 当前只开放学生与管理员两档；身份源若返回预留的 teacher，按学生处理。
+	role := model.NormalizeRole(info.Role)
+	u := a.store.ByStudentNo(info.StudentNo)
 	if u == nil {
+		u = a.store.ByUsername(info.Username)
+	}
+	if u == nil {
+		// 新账号以学号作为用户名，与 Ginkgo 既有命名保持一致。
+		username := info.StudentNo
+		if username == "" {
+			username = info.Username
+		}
 		nick := info.Nickname
 		if nick == "" {
 			nick = info.Username
 		}
 		u = &model.User{
-			Username: info.Username, RealName: info.RealName, Nickname: nick,
-			PasswordHash: "!sso:" + randomPassword(), Role: "user",
+			Username: username, RealName: info.RealName, Nickname: nick,
+			StudentNo: info.StudentNo, GradYear: gradYear, ClassName: className,
+			SchoolID: info.SchoolID, IsRep: info.IsRep,
+			PasswordHash: "!sso:" + randomPassword(), Role: role,
 		}
 		if err := a.store.Add(u); err != nil {
 			fail(w, http.StatusInternalServerError, "保存账号失败")
 			return
 		}
+	} else if err := a.store.SyncSSO(u.ID, info.RealName, info.StudentNo, gradYear, className, role, info.SchoolID, info.IsRep); err != nil {
+		fail(w, http.StatusInternalServerError, "同步账号信息失败")
+		return
 	}
 
-	sid, err := a.sessions.Create(u.ID, parseDevice(r), clientIP(r))
+	sid, err := a.sessions.Create(u.ID, parseDevice(r), sessionIP(r))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "创建会话失败")
 		return
@@ -331,6 +368,25 @@ func (a *API) ssoMockAuthorize(w http.ResponseWriter, r *http.Request) {
 	q.Set("code", "mock-code")
 	q.Set("state", state)
 	http.Redirect(w, r, callback+"?"+q.Encode(), http.StatusFound)
+}
+
+// deriveClass 从 8 位学号派生毕业届与班级：20290766 → ("2029", "7班")。
+// 学号非 8 位数字时返回空串，不覆盖本地已有资料。
+func deriveClass(studentNo string) (gradYear, className string) {
+	if len(studentNo) != 8 {
+		return "", ""
+	}
+	for _, c := range studentNo {
+		if c < '0' || c > '9' {
+			return "", ""
+		}
+	}
+	gradYear = studentNo[:4]
+	n := int(studentNo[4]-'0')*10 + int(studentNo[5]-'0')
+	if n > 0 {
+		className = strconv.Itoa(n) + "班"
+	}
+	return gradYear, className
 }
 
 func randomPassword() string {

@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -594,4 +596,142 @@ func TestTicketReplyAndStatus(t *testing.T) {
 	if len(tk.Replies) != 2 {
 		t.Fatalf("回复条数不对: %d", len(tk.Replies))
 	}
+}
+
+// 工单：锁定/解锁、事件时间线、权限隔离
+func TestTicketLockAndEvents(t *testing.T) {
+	a, h := newTestAPI(t)
+	user := login(t, h, "linyu", "123456")
+	admin := login(t, h, "admin", "admin123")
+
+	b, _ := json.Marshal(map[string]string{"category": "appeal", "content": "账号申诉：需要核对绑定信息，麻烦处理一下"})
+	req := httptest.NewRequest(http.MethodPost, "/api/tickets", bytes.NewReader(b))
+	req.AddCookie(user)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	var created struct {
+		Data model.Ticket `json:"data"`
+	}
+	json.Unmarshal(rec.Body.Bytes(), &created)
+	id := created.Data.ID
+	if len(created.Data.Events) != 1 || created.Data.Events[0].Action != "created" {
+		t.Fatalf("新建工单应写创建事件: %+v", created.Data.Events)
+	}
+
+	action := func(c *http.Cookie, status string) int {
+		body, _ := json.Marshal(map[string]string{"id": id, "status": status})
+		r := httptest.NewRequest(http.MethodPost, "/api/tickets/status", bytes.NewReader(body))
+		r.AddCookie(c)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	// 普通用户不能锁定
+	if code := action(user, "locked"); code != http.StatusForbidden {
+		t.Fatalf("用户锁定应 403, got %d", code)
+	}
+	// 管理员锁定
+	if code := action(admin, "locked"); code != http.StatusOK {
+		t.Fatalf("管理员锁定失败 %d", code)
+	}
+	// 锁定后用户不能回复、不能改状态
+	rb, _ := json.Marshal(map[string]string{"id": id, "content": "补充"})
+	rr := httptest.NewRequest(http.MethodPost, "/api/tickets/reply", bytes.NewReader(rb))
+	rr.AddCookie(user)
+	rw := httptest.NewRecorder()
+	h.ServeHTTP(rw, rr)
+	if rw.Code != http.StatusConflict {
+		t.Fatalf("锁定后用户回复应 409, got %d", rw.Code)
+	}
+	if code := action(user, "closed"); code != http.StatusForbidden {
+		t.Fatalf("锁定后用户改状态应 403, got %d", code)
+	}
+	// 管理员解锁
+	if code := action(admin, "open"); code != http.StatusOK {
+		t.Fatalf("管理员解锁失败 %d", code)
+	}
+	tk, _ := a.store.TicketByID(id)
+	if tk.Status != "open" || len(tk.Events) != 3 {
+		t.Fatalf("事件时间线不对: status=%s events=%+v", tk.Status, tk.Events)
+	}
+	if tk.Events[1].Action != "locked" || tk.Events[2].Action != "unlocked" {
+		t.Fatalf("事件顺序不对: %+v", tk.Events)
+	}
+	// 解锁后用户可回复
+	rr = httptest.NewRequest(http.MethodPost, "/api/tickets/reply", bytes.NewReader(rb))
+	rr.AddCookie(user)
+	rw = httptest.NewRecorder()
+	h.ServeHTTP(rw, rr)
+	if rw.Code != http.StatusOK {
+		t.Fatalf("解锁后用户回复失败 %d", rw.Code)
+	}
+}
+
+// 工单：筛选、搜索、分页
+func TestTicketFilterAndPaging(t *testing.T) {
+	a, h := newTestAPI(t)
+	user := login(t, h, "linyu", "123456")
+	admin := login(t, h, "admin", "admin123")
+
+	for i, c := range []string{
+		`{"category":"feedback","content":"头像加载偶尔失败的问题需要排查"}`,
+		`{"category":"suggestion","content":"希望增加按年级筛选成员的功能"}`,
+		`{"category":"appeal","content":"账号申诉核对绑定信息"}`,
+		`{"category":"feedback","content":"移动端底部导航间距略挤，建议调整"}`,
+	} {
+		_ = i
+		req := httptest.NewRequest(http.MethodPost, "/api/tickets", bytes.NewReader([]byte(c)))
+		req.AddCookie(user)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("建单失败 %d", rec.Code)
+		}
+	}
+	// 关掉一条，测状态筛选
+	var all struct {
+		Data struct {
+			List []model.Ticket `json:"list"`
+		} `json:"data"`
+	}
+	getJSON(t, h, "/api/tickets?all=1", admin, &all)
+	if len(all.Data.List) != 4 {
+		t.Fatalf("应有 4 条工单, got %d", len(all.Data.List))
+	}
+	body, _ := json.Marshal(map[string]string{"id": all.Data.List[0].ID, "status": "closed"})
+	req := httptest.NewRequest(http.MethodPost, "/api/tickets/status", bytes.NewReader(body))
+	req.AddCookie(admin)
+	h.ServeHTTP(httptest.NewRecorder(), req)
+
+	var res struct {
+		Data struct {
+			List  []model.Ticket `json:"list"`
+			Total int            `json:"total"`
+		} `json:"data"`
+	}
+	// 分类筛选
+	getJSON(t, h, "/api/tickets?all=1&category=feedback", admin, &res)
+	if res.Data.Total != 2 {
+		t.Fatalf("feedback 应 2 条, got %d", res.Data.Total)
+	}
+	// 状态筛选
+	getJSON(t, h, "/api/tickets?all=1&status=closed", admin, &res)
+	if res.Data.Total != 1 {
+		t.Fatalf("closed 应 1 条, got %d", res.Data.Total)
+	}
+	// 关键词搜索
+	getJSON(t, h, "/api/tickets?all=1&q="+url.QueryEscape("年级"), admin, &res)
+	if res.Data.Total != 1 || !strings.Contains(res.Data.List[0].Content, "年级") {
+		t.Fatalf("搜索结果不对: %+v", res.Data)
+	}
+	// 分页
+	getJSON(t, h, "/api/tickets?all=1&page=1&size=2", admin, &res)
+	if res.Data.Total != 4 || len(res.Data.List) != 2 {
+		t.Fatalf("分页不对: total=%d len=%d", res.Data.Total, len(res.Data.List))
+	}
+	getJSON(t, h, "/api/tickets?all=1&page=3&size=2", admin, &res)
+	if len(res.Data.List) != 0 {
+		t.Fatalf("第三页应为空, got %d", len(res.Data.List))
+	}
+	_ = a
 }

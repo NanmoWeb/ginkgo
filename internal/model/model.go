@@ -17,15 +17,45 @@ type User struct {
 	ClassName    string `json:"className"`
 	Campus       string `json:"campus"`
 	StudentNo    string `json:"studentNo"` // 学号（8 位，如 20290766）；官方号为空
+	SchoolID     string `json:"schoolId"`  // 外校试点所属学校代码，本校为空
+	IsRep        bool   `json:"isRep"`     // 外校试点负责人
 	Avatar       string `json:"avatar"`    // 头像文件名（相对 /uploads/），空表示默认色块
 	Banner       string `json:"banner"`    // 个人主页背景图文件名（相对 /uploads/），空表示默认渐变
 	PasswordHash string `json:"passwordHash,omitempty"`
-	Role         string `json:"role"`        // "user" | "admin"
+	Role         string `json:"role"`        // "user" | "admin"（teacher 为预留档）
 	XP           int    `json:"xp"`          // 等级由 XP 派生，不单独存
 	CheckInDate  string `json:"checkInDate"` // 最后签到日期 YYYY-MM-DD
 	Streak       int    `json:"streak"`      // 连续签到天数
 	LastSeen     string `json:"lastSeen"`    // 最后活跃时间（RFC3339）；在线状态由它推算，不存死布尔
 	CreatedAt    string `json:"createdAt"`
+}
+
+// 角色：admin 管理员、user 学生（默认）。
+// teacher 为后续邀请教职工预留的档位，当前不开放：SSO 不会授予该角色，
+// 管理端也不提供该选项；届时把 EnableTeacher 置 true 即可启用权限分层。
+const (
+	RoleAdmin   = "admin"
+	RoleTeacher = "teacher"
+	RoleUser    = "user"
+
+	EnableTeacher = false
+)
+
+// IsAdmin 是否为管理员。
+func (u *User) IsAdmin() bool { return u.Role == RoleAdmin }
+
+// IsStaff 是否为教职工（管理员或老师），可进入管理端处理日常事务。
+func (u *User) IsStaff() bool { return u.Role == RoleAdmin || u.Role == RoleTeacher }
+
+// NormalizeRole 把身份源或管理接口给出的角色收敛到当前开放的档位。
+func NormalizeRole(role string) string {
+	if role == RoleAdmin {
+		return RoleAdmin
+	}
+	if EnableTeacher && role == RoleTeacher {
+		return RoleTeacher
+	}
+	return RoleUser
 }
 
 // 超过这个时间没心跳就算离线。前端心跳 30 秒一次，给到 2 分钟容错。
@@ -82,6 +112,8 @@ func (u *User) Public() PublicUser {
 		ClassName:   u.ClassName,
 		Campus:      u.Campus,
 		StudentNo:   u.StudentNo,
+		SchoolID:    u.SchoolID,
+		IsRep:       u.IsRep,
 		Avatar:      u.Avatar,
 		Banner:      u.Banner,
 		Role:        u.Role,
@@ -108,6 +140,8 @@ type PublicUser struct {
 	ClassName   string `json:"className"`
 	Campus      string `json:"campus"`
 	StudentNo   string `json:"studentNo"`
+	SchoolID    string `json:"schoolId"`
+	IsRep       bool   `json:"isRep"`
 	Avatar      string `json:"avatar"`
 	Banner      string `json:"banner"`
 	Role        string `json:"role"`
@@ -177,10 +211,11 @@ type Ticket struct {
 	ID        string        `json:"id"`
 	UserID    string        `json:"userID"`
 	Username  string        `json:"username"` // 提交人用户名快照
-	Category  string        `json:"category"` // feedback / suggestion / appeal / other
+	Category  string        `json:"category"` // feedback / suggestion / appeal / report / other
 	Content   string        `json:"content"`
-	Status    string        `json:"status"` // open / closed
+	Status    string        `json:"status"` // open / closed / locked
 	Replies   []TicketReply `json:"replies"`
+	Events    []TicketEvent `json:"events"` // 状态变更时间线
 	CreatedAt string        `json:"createdAt"`
 	UpdatedAt string        `json:"updatedAt"`
 }
@@ -195,15 +230,35 @@ type TicketReply struct {
 	CreatedAt string `json:"createdAt"`
 }
 
+// TicketEvent 记录一次状态变更（创建、关闭、重开、锁定、解锁）。
+type TicketEvent struct {
+	Action    string `json:"action"` // created / closed / reopened / locked / unlocked
+	Actor     string `json:"actor"`
+	CreatedAt string `json:"createdAt"`
+}
+
+// TicketEventLabel 返回事件的中文描述。
+func TicketEventLabel(a string) string {
+	labels := map[string]string{
+		"created": "创建了工单", "closed": "关闭了工单", "reopened": "重新打开了工单",
+		"locked": "锁定了工单", "unlocked": "解锁了工单",
+	}
+	if v, ok := labels[a]; ok {
+		return v
+	}
+	return a
+}
+
 // TicketCategories 是允许的工单分类。
 var TicketCategories = map[string]bool{
-	"feedback": true, "suggestion": true, "appeal": true, "other": true,
+	"feedback": true, "suggestion": true, "appeal": true, "report": true, "other": true,
 }
 
 // TicketCategoryLabel 返回分类的中文名，未知分类回落为「其他」。
 func TicketCategoryLabel(c string) string {
 	labels := map[string]string{
-		"feedback": "问题反馈", "suggestion": "功能建议", "appeal": "账号申诉", "other": "其他",
+		"feedback": "问题反馈", "suggestion": "功能建议", "appeal": "账号申诉",
+		"report": "举报", "other": "其他",
 	}
 	if v, ok := labels[c]; ok {
 		return v

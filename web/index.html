@@ -7,49 +7,19 @@
   <link rel="stylesheet" href="/assets/tailwind.css">
   <style>
     .hero {
-      position: relative; overflow: hidden;
-      background: linear-gradient(135deg, #ffffff 0%, #fdf4f5 100%);
-      border: 1px solid var(--line); border-radius: var(--radius-lg);
-      padding: 56px 48px; box-shadow: var(--shadow);
+      background: var(--panel);
+      border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 36px 40px;
     }
-    .hero::after {
-      content: ""; position: absolute; right: -70px; top: -90px;
-      width: 340px; height: 340px; border-radius: 50%;
-      background: radial-gradient(circle, rgba(192,39,47,.10), transparent 68%);
-      pointer-events: none;
-    }
-    .hero .eyebrow {
-      display: inline-flex; align-items: center; gap: 7px;
-      font-size: 12px; font-weight: 600; color: var(--red);
-      background: var(--red-soft); padding: 5px 12px; border-radius: 20px;
-    }
-    .hero h1 { font-size: 40px; margin: 18px 0 12px; letter-spacing: -1.5px; line-height: 1.2; }
-    .hero h1 span { color: var(--red); }
-    .hero .lead { font-size: 15px; color: var(--muted); max-width: 560px; margin: 0; line-height: 1.8; }
-    .hero .actions { display: flex; gap: 12px; margin-top: 30px; flex-wrap: wrap; }
-    .hero .actions .btn { padding: 11px 20px; font-size: 14px; }
-    .hero-mark {
-      position: absolute; right: 46px; bottom: 30px; width: 120px; height: 120px;
-      color: var(--red); opacity: .08; pointer-events: none;
-    }
-    .hero-mark svg { width: 100%; height: 100%; }
-    .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 18px; }
-    .feature {
-      background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
-      padding: 22px; box-shadow: var(--shadow);
-    }
-    .feature .fi {
-      width: 38px; height: 38px; border-radius: 10px; background: var(--red-soft);
-      color: var(--red); display: grid; place-items: center; margin-bottom: 14px;
-    }
-    .feature .fi svg { width: 20px; height: 20px; }
-    .feature h3 { font-size: 14px; margin: 0 0 6px; }
-    .feature p { color: var(--muted); font-size: 12.5px; margin: 0; line-height: 1.6; }
+    .hero h1 { font-size: 26px; margin: 0 0 10px; letter-spacing: -.4px; line-height: 1.3; }
+    .hero .lead { font-size: 14px; color: var(--muted); max-width: 620px; margin: 0; line-height: 1.8; }
+    .hero .actions { display: flex; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
+    .hero .actions .btn { padding: 9px 18px; font-size: 13.5px; }
+    .introlist { margin-top: 16px; padding-left: 20px; color: var(--muted); font-size: 13.5px; line-height: 2; }
+    .introlist li::marker { color: var(--faint); }
     @media (max-width: 760px) {
-      .hero { padding: 36px 24px; }
-      .hero h1 { font-size: 30px; }
-      .hero-mark { display: none; }
-      .feature-grid { grid-template-columns: 1fr; }
+      .hero { padding: 28px 22px; }
+      .hero h1 { font-size: 22px; }
     }
 
     /* 首次访问的写字过场 */
@@ -94,18 +64,15 @@
     /* 过场退场时，首页内容依次上浮接棒 */
     body.intro-pending .topbar,
     body.intro-pending .hero,
-    body.intro-pending .feature-grid,
     body.intro-pending .card.mt { opacity: 0; transform: translateY(12px); }
     body.intro-reveal .topbar,
     body.intro-reveal .hero,
-    body.intro-reveal .feature-grid,
     body.intro-reveal .card.mt {
       animation: introRise .45s cubic-bezier(.2, .8, .2, 1) forwards;
     }
     body.intro-reveal .topbar { animation-delay: 0s; }
     body.intro-reveal .hero { animation-delay: .08s; }
-    body.intro-reveal .feature-grid { animation-delay: .16s; }
-    body.intro-reveal .card.mt { animation-delay: .24s; }
+    body.intro-reveal .card.mt { animation-delay: .16s; }
     @keyframes introRise {
       to { opacity: 1; transform: translateY(0); }
     }
@@ -136,9 +103,9 @@
       .intro-line { width: 120px; }
       .intro-sub, .intro-spin { opacity: 1; }
       body.intro-pending .topbar, body.intro-pending .hero,
-      body.intro-pending .feature-grid, body.intro-pending .card.mt { opacity: 1; transform: none; }
+      body.intro-pending .card.mt { opacity: 1; transform: none; }
       body.intro-reveal .topbar, body.intro-reveal .hero,
-      body.intro-reveal .feature-grid, body.intro-reveal .card.mt { animation: none !important; }
+      body.intro-reveal .card.mt { animation: none !important; }
     }
   </style>
 </head>
@@ -159,42 +126,21 @@
   <header class="topbar" id="topbar"></header>
   <main class="container">
     <section class="hero">
-      <span class="eyebrow">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M12 3c-3 2.5-6.5 5-6.5 9a6.5 6.5 0 0 0 13 0c0-4-3.5-6.5-6.5-9z"/><path d="M12 18.5V22"/></svg>
-        Ginkgo · 南苑银杏
-      </span>
-      <h1>南洋模范中学<br><span>面向全校</span>的学生社区</h1>
-      <p class="lead">统一的账号与个人身份中心。在这里维护你的头像、昵称、个性签名，记录成长等级，认识全校的同学。</p>
+      <h1>南苑银杏</h1>
+      <p class="lead">南洋模范中学学生账号与资料中心，由学生团队维护。本校凭学号建档，外校凭一次性邀请码试点加入。</p>
       <div class="actions">
-        <a class="btn primary" href="/dashboard">进入仪表盘</a>
-        <a class="btn" href="/users">看看用户广场</a>
-      </div>
-      <div class="hero-mark">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C9 5 4 8 4 13a8 8 0 0 0 16 0c0-5-5-8-8-11z"/><path d="M12 21v-6"/></svg>
+        <a class="btn primary" id="heroPrimary" href="/dashboard">进入仪表盘</a>
+        <a class="btn" href="/users">用户广场</a>
       </div>
     </section>
 
-    <div class="feature-grid">
-      <div class="feature">
-        <div class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
-        <h3>一个身份，走遍站内</h3>
-        <p>南模学生 ID 管理个人资料，头像、背景图、@handle 都由你自己定义。</p>
-      </div>
-      <div class="feature">
-        <div class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6z"/></svg></div>
-        <h3>签到升级，记录成长</h3>
-        <p>每日签到攒经验，完善资料也有奖励，等级从 Lv.1 一路升到 Lv.100。</p>
-      </div>
-      <div class="feature">
-        <div class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
-        <h3>用户广场，找到同窗</h3>
-        <p>按届别、班级、分校筛选同学，看看谁和你一样在线。</p>
-      </div>
-    </div>
-
     <div class="card mt">
-      <h2>关于 Ginkgo</h2>
-      <p>银杏是南模的校树。Ginkgo 面向全校开放，提供统一的账号与个人资料服务，由学生团队自行维护与运营。</p>
+      <h2>账号规则</h2>
+      <ul class="introlist">
+        <li>本校：用<a href="https://user.nymf.top/login">南模学生 ID</a>登录，按学号建立唯一档案；昵称、等级与资料不由身份源覆盖</li>
+        <li>外校试点：凭一次性邀请码在<a href="https://user.nymf.top/register">身份站</a>注册，用后失效；可凭注册后的查询码在<a href="https://user.nymf.top/status">审批状态页</a>核对进度</li>
+        <li>问题与建议走<a href="/ticket">工单</a>，提交后会生成一个可追踪的令牌</li>
+      </ul>
       <a href="?intro=1" style="font-size:12px">重看开场</a>
     </div>
   </main>
@@ -202,6 +148,23 @@
   <script src="/assets/intro-maoti.js"></script>
   <script>
     Ginkgo.renderTopbar('index');
+
+    // 未登录时首页主按钮直接引导到南模学生 ID
+    (async function () {
+      const btn = document.getElementById('heroPrimary');
+      if (!btn) return;
+      const u = await Ginkgo.currentUser();
+      if (u) return;
+      let cfg = { enabled: false };
+      try { cfg = await Ginkgo.api('/api/sso/config'); } catch (e) {}
+      if (cfg.enabled) {
+        btn.href = cfg.authorizePath || '/api/sso/start';
+        btn.textContent = '使用南模学生 ID 登录';
+      } else {
+        btn.href = '/login';
+        btn.textContent = '登录';
+      }
+    })();
 
     // 毛体逐字挥毫写出「南苑银杏」；过场只在首次打开时播，?intro=1 可重看
     (function () {

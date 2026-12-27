@@ -50,7 +50,7 @@ cd ginkgo && go run ./cmd/server
 - **头像下拉菜单**：顶栏右侧头像点开收拢个人页/设置/通知/文件/管理/退出，替代平铺退出按钮
 - **用户广场分页**：`/api/users` 支持 `page/size`，返回 `list/total/page/size/pages`，前端每页 12 条带翻页控件；另支持 `id` 精确直取，个人页看他人不受分页上限影响，脱敏规则照旧
 - **校徽**：左上角及登录/注册页品牌标识换成南模校徽矢量图 `web/assets/nanmo-crest.svg`（南模红 `#c0272f`）
-- **轻量工单**：`/ticket` 提交问题反馈/功能建议/账号申诉/其他；列表按 FFHub 工单站的形态做成双列大圆角小卡片（分类/状态标签、标题、编号与消息数、最后活动，hover 轻抬），点卡片弹出详情弹窗看对话串、回复与开关工单，新建工单也走弹窗；移动端弹窗贴底、ESC 或点遮罩关闭。新建工单通知管理员、管理员回复或改状态通知提交人（个人通知 `kind=ticket`）；提交限流每人每小时 10 条，内容 5–1000 字符；头像下拉菜单与管理员页有入口。目前**内嵌在 Ginkgo 同域**，API 与页面独立（`/api/tickets*`、`/ticket`），将来若要拆 `ticket.nymf.top`，nginx 加一段 `server_name` 反代到同一后端即可，无需改代码
+- **独立工单站 `ticket.nymf.top`**：页面 `/ticket` 是独立站点外观（自带页头、未登录引导卡片），不套 Ginkgo 顶栏；后端仍共用 Ginkgo 的 `:8088`，靠 `GINKGO_COOKIE_DOMAIN=.nymf.top` 让 `nymf.top` 与 `ticket.nymf.top` 共享登录态，无需二次登录；`/login?next=/ticket` 登录后回跳（仅允许站内单斜杠路径）。分类：问题反馈/功能建议/账号申诉/举报/其他；状态 `open/closed/locked`（锁定后仅管理员可回复和改状态）；搜索（标题/内容/编号/回复）+ 分类/状态筛选 + 分页（每页 12 条）；系统事件时间线（创建/关闭/重开/锁定/解锁）；列表双列大圆角小卡片（hover 轻抬），点卡片弹详情弹窗，新建工单也走弹窗，移动端弹窗贴底、ESC/点遮罩关闭；管理员可切「我的/全部」并锁定解锁。新建工单通知管理员、管理员回复或改状态通知提交人（个人通知 `kind=ticket`）；提交限流每人每小时 10 条，内容 5–1000 字符；头像下拉菜单与管理员页有入口。上线需在 DNS 加 `ticket.nymf.top` A 记录指向 `47.239.28.46`、certbot 扩证书、OpenResty 加 `server_name ticket.nymf.top` 反代到 `:8088`
 - **加载态**：全部异步页面用 Ant Design 结构化骨架屏（头像圆 + 标题 + 段落灰块，柔和扫光激活），灰块与扫光由 Tailwind 编译的 `tailwind.css` 提供，布局容器在 `app.css`，`app.js` 暴露 `skeletonHTML(kind, n)`（`profile/stats/cards/list/row/people/blocks/table` 与默认行模式）；`.spinner` 南模红细圆环保留给按钮等操作态；首页 5 秒毛体开场不动
 - **Clean URL**：全站页面地址不带 `.html`（`/dashboard`、`/users` 等），后端 `cleanPageServer`（`cmd/server/main.go`）把无扩展名路径映射到 `web/<name>.html`，旧 `/xxx.html` 地址 301 到干净地址（保留 query），`/index.html` 跳 `/`；前端所有链接、跳转与 `renderTopbar` 参数同步去掉后缀
 
@@ -58,7 +58,7 @@ cd ginkgo && go run ./cmd/server
 `POST /api/register`、`/api/login`、`/api/logout`、`/api/ping`、`/api/checkin`；
 `GET /api/me`、`/api/users`（支持 `id` 直取与 `q/grad/class/campus/online` 筛选、`page/size` 分页，返回 `list/total/page/pages`）、`/api/facets`、`/api/dashboard`、`/api/notices`（`POST` 仅管理员发广播）、`/api/xp-log`、`/api/sessions`（`DELETE /api/sessions?id=` 踢设备）；
 `GET|POST /api/notifications`（个人通知，POST 标已读）；
-`GET|POST /api/tickets`（`?id=` 看单条，`?all=1` 管理员看全部，POST 新建）、`POST /api/tickets/reply`、`POST /api/tickets/status`；
+`GET|POST /api/tickets`（`?id=` 看单条；`?all=1` 管理员看全部；`?status=&category=&q=&page=&size=` 筛选分页，返回 `{list,total,page,size}`；POST 新建）、`POST /api/tickets/reply`、`POST /api/tickets/status`（`status` 为 `open/closed/locked`）；
 `PUT /api/profile`、`/api/password`；`POST|DELETE /api/avatar`、`/api/banner`；
 `POST|GET /api/change-requests`；`GET /api/admin/change-requests`、`POST /api/admin/change-requests/review`；
 `GET /api/sso/config`、`/api/sso/start`、`/api/sso/callback`、`/api/sso/mock/authorize`。
