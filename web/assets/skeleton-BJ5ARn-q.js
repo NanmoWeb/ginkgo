@@ -1,0 +1,1 @@
+import{j as n,y as s}from"./index-CjRyjJES.js";function t({className:e}){return n.jsx("div",{className:s("animate-[ginkgo-skeleton_1.6s_ease-in-out_infinite] rounded-md bg-secondary",e)})}export{t as S};
