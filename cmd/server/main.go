@@ -200,8 +200,8 @@ func registerStatic(mux *http.ServeMux, webDir, uploadDir string, v version) {
 	mux.Handle("/", cleanPageServer(webDir, v))
 }
 
-// cleanPageServer 让页面地址不带 .html；旧地址 301 到干净地址，
-// 并在页面底部注入版本指纹、在头部注入主题初始化脚本，同时为内联标签补 CSP nonce。
+// cleanPageServer 托管前端单页应用：所有非静态资源路径都回退到 index.html，由前端路由接管；
+// 旧 .html 地址 301 到干净地址；页面保持注入版本指纹页脚、主题初始化脚本与 CSP nonce。
 func cleanPageServer(webDir string, v version) http.Handler {
 	fs := http.FileServer(http.Dir(webDir))
 	// 银杏印记：中文标签 + 竖线分隔，与页脚的档案式排版一致。
@@ -214,7 +214,7 @@ func cleanPageServer(webDir string, v version) http.Handler {
 	servePage := func(w http.ResponseWriter, r *http.Request, path string) {
 		b, err := os.ReadFile(path)
 		if err != nil {
-			http.NotFound(w, nil)
+			http.NotFound(w, r)
 			return
 		}
 		nonce, _ := r.Context().Value(nonceContextKey{}).(string)
@@ -247,18 +247,12 @@ func cleanPageServer(webDir string, v version) http.Handler {
 			http.Redirect(w, r, clean, http.StatusMovedPermanently)
 			return
 		}
-		if p != "/" && !strings.Contains(p, ".") && !strings.Contains(p, "..") {
-			candidate := filepath.Join(webDir, filepath.FromSlash(strings.TrimPrefix(p, "/"))+".html")
-			if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
-				servePage(w, r, candidate)
-				return
-			}
-		}
-		if p == "/" {
-			servePage(w, r, filepath.Join(webDir, "index.html"))
+		// 带扩展名的路径按静态文件处理；其余路径交给前端路由
+		if p != "/" && strings.Contains(filepath.Base(p), ".") {
+			fs.ServeHTTP(w, r)
 			return
 		}
-		fs.ServeHTTP(w, r)
+		servePage(w, r, filepath.Join(webDir, "index.html"))
 	})
 }
 

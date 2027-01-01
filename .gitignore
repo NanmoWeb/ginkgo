@@ -11,3 +11,7 @@ data/
 # 本地环境
 .env
 env
+
+# 前端依赖与本地开发
+/frontend/node_modules/
+/frontend/dist/
