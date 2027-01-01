@@ -385,6 +385,9 @@
       const warm = () => { loadMorph(); tb.removeEventListener('pointerenter', warm); tb.removeEventListener('focus', warm); };
       tb.addEventListener('pointerenter', warm);
       tb.addEventListener('focus', warm);
+      // 空闲时后台预取（约 14KB gzip），触屏用户直接点击也不用等模块加载
+      const idle = window.requestIdleCallback || (fn => setTimeout(fn, 1200));
+      idle(() => { loadMorph(); });
     }
     // 移动端底部导航：复用同一份导航项，桌面由 CSS 隐藏
     let bottom = document.getElementById('bottomNav');
