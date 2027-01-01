@@ -7,12 +7,12 @@
   --red-hover: #fbe3e5;
   --on-red: #ffffff;
 
-  --ginkgo: #b08428;
+  --ginkgo: #8f6a1e;
   --ginkgo-soft: #faf5e8;
   --ginkgo-line: #ecdfbd;
 
   --ink: #1f2430;
-  --muted: #737b8a;
+  --muted: #666e7d;
   --faint: #9aa1af;
   --line: #e7e9ee;
   --line-strong: #d8dbe2;
@@ -27,7 +27,7 @@
   --green-soft: #e4f6ec;
   --green-ink: #1a7f37;
   --warn-soft: #fff7e6;
-  --warn-ink: #b26a00;
+  --warn-ink: #9a5c00;
   --overlay: rgba(20, 24, 34, .42);
   --toast-bg: #1f2430;
   --toast-ink: #ffffff;
