@@ -1023,7 +1023,7 @@ func (a *API) handleFollow(w http.ResponseWriter, r *http.Request) {
 		ID     string `json:"id"`
 		Action string `json:"action"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeJSON(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "请求格式有误")
 		return
 	}
@@ -1128,7 +1128,7 @@ func (a *API) handleVisits(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Owner string `json:"owner"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if err := decodeJSON(r, &req); err != nil {
 			fail(w, http.StatusBadRequest, "请求格式有误")
 			return
 		}

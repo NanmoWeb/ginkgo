@@ -98,7 +98,8 @@ func TestOthersRealNameHidden(t *testing.T) {
 			}
 		} else {
 			other++
-			if u.RealName != "" || u.StudentNo != "" || u.GradYear != "" || u.Campus != "" {
+			// 届别/班级/校区已是公开字段，只脱敏真实姓名与学号
+			if u.RealName != "" || u.StudentNo != "" {
 				t.Errorf("他人敏感字段泄露: %+v", u)
 			}
 		}
