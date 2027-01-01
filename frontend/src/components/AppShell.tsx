@@ -147,7 +147,7 @@ export function AppShell() {
 
       {/* 移动端底部导航 */}
       {me && !isTicket && (
-        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_12px_rgba(16,24,40,.04)] backdrop-blur-md sm:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-nav backdrop-blur-md sm:hidden">
           <div className="flex h-[58px]">
             {nav.map(item => (
               <NavLink

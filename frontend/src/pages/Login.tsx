@@ -58,7 +58,7 @@ export default function Login() {
   return (
     <main className="mx-auto my-16 w-full max-w-[420px] px-0 max-sm:my-7 max-sm:px-3.5">
       <AuthBrand sub="南洋模范中学面向全校的学生社区" />
-      <div className="rounded-lg border border-border bg-card p-8 shadow-[0_4px_12px_rgba(16,24,40,.06),0_2px_4px_rgba(16,24,40,.04)] max-sm:p-6">
+      <div className="rounded-lg border border-border bg-card p-8 shadow-panel max-sm:p-6">
         <h1 className="m-0 mb-1 text-center text-[21px] font-bold tracking-[-.3px]">登录</h1>
         <p className="mb-[26px] mt-1 text-center text-[13px] text-muted-foreground">请登录以访问南苑银杏</p>
 

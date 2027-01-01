@@ -16,7 +16,7 @@ export const DropdownMenuContent = React.forwardRef<
         sideOffset={sideOffset}
         align="end"
         className={cn(
-          'z-50 min-w-[230px] rounded-lg border border-border bg-popover p-2 text-foreground shadow-[0_4px_12px_rgba(16,24,40,.06),0_2px_4px_rgba(16,24,40,.04)]',
+          'z-50 min-w-[230px] rounded-lg border border-border bg-popover p-2 text-foreground shadow-panel',
           'data-[state=open]:animate-[dialog-in_.14s_cubic-bezier(.2,.8,.2,1)]',
           className,
         )}

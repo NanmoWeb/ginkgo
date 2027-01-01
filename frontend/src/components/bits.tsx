@@ -42,7 +42,7 @@ export function LevelBar({ user }: { user: Pick<Me, 'level' | 'xp' | 'levelStart
   return (
     <div>
       <div className="mt-2 h-[7px] overflow-hidden rounded-md bg-secondary">
-        <i className="level-bar-fill block h-full rounded-md transition-[width] duration-600 ease-out" style={{ width: `${pct}%` }} />
+        <i className="level-bar-fill block h-full origin-left rounded-md transition-transform duration-600 ease-out" style={{ transform: `scaleX(${pct / 100})` }} />
       </div>
       <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground">
         <span><Num value={user.xp} duration={620} /> XP</span>

@@ -255,7 +255,7 @@ export default function Profile() {
             <>
               <div className="pv-sec-title">
                 <span>最近成长</span>
-                {logs.length > 3 && <button type="button" onClick={() => setTab('timeline')} className="cursor-pointer text-xs font-normal text-muted-foreground hover:text-foreground">查看全部 →</button>}
+                {logs.length > 3 && <button type="button" onClick={() => setTab('timeline')} className="cursor-pointer text-xs font-normal text-muted-foreground hover:text-foreground">查看全部</button>}
               </div>
               {logs.length === 0 ? (
                 <p className="text-[13px] text-muted-foreground">还没有经验记录，签到或完善资料后会显示在这里。</p>

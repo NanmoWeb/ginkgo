@@ -105,7 +105,7 @@ export default function Ticket() {
   if (!me) {
     return (
       <Container>
-        <div className="mx-auto my-12 max-w-[460px] rounded-xl border border-border bg-card px-8 py-9 text-center shadow-[0_4px_12px_rgba(16,24,40,.06)]">
+        <div className="mx-auto my-12 max-w-[460px] rounded-xl border border-border bg-card px-8 py-9 text-center shadow-panel">
           <img src={withBase('/assets/nanmo-crest.svg')} alt="" className="mx-auto mb-3 h-11 w-11" />
           <h1 className="m-0 mb-2 text-xl font-bold">工单与支持</h1>
           <p className="m-0 mb-[22px] text-[13px] leading-[1.7] text-muted-foreground">登录后可以提交问题反馈、功能建议、举报与账号申诉，并跟踪处理进度。</p>
@@ -179,12 +179,12 @@ export default function Ticket() {
         actions={<Button variant="primary" size="sm" onClick={() => { setNewCategory('feedback'); setNewContent(''); setNewOpen(true) }}>新建工单</Button>}
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-3">
+      <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-border pb-4">
         {isAdmin && (
           <div className="inline-flex gap-1 rounded-md bg-secondary p-[3px]">
             {([['mine', '我的工单', false], ['all', '全部工单', true]] as const).map(([k, label, all]) => (
               <button key={k} type="button" onClick={() => switchScope(all)}
-                className={cn('cursor-pointer rounded-sm px-3 py-[5px] text-[13px]', (showAll === all) ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(16,24,40,.03)]' : 'text-muted-foreground')}>
+                className={cn('cursor-pointer rounded-sm px-3 py-[5px] text-[13px]', (showAll === all) ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground')}>
                 {label}
               </button>
             ))}
@@ -220,7 +220,7 @@ export default function Ticket() {
         <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
           {resp.list.map(t => (
             <button key={t.id} type="button" onClick={() => openDetail(t.id)}
-              className="flex w-full cursor-pointer flex-col gap-2.5 rounded-xl border border-border bg-card px-[18px] py-4 text-left font-inherit shadow-[0_1px_2px_rgba(16,24,40,.03)] transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-md max-sm:p-3.5">
+              className="flex w-full cursor-pointer flex-col gap-2.5 rounded-xl border border-border bg-card px-[18px] py-4 text-left font-inherit shadow-subtle transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-line-strong hover:shadow-md max-sm:p-3.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge>{CATEGORIES[t.category] || '其他'}</Badge>
                 <Badge variant={STATUS_TONE[t.status] || 'default'}>{STATUS_TEXT[t.status] || t.status}</Badge>

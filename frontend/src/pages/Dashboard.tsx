@@ -169,7 +169,7 @@ export default function Dashboard() {
           {!dash ? [0, 1, 2, 3].map(i => <Skeleton key={i} className="h-[42px] w-28 rounded-full" />)
             : dash.onlineList.length === 0 ? <div className="w-full py-2 text-center text-[13px] text-muted-foreground">暂时没人在线</div>
             : dash.onlineList.map(u => (
-              <Link key={u.id} to={`/profile?id=${encodeURIComponent(u.id)}`} className="inline-flex items-center gap-2 rounded-full border border-border bg-card py-[7px] pl-[7px] pr-[13px] text-[13px] transition-all hover:-translate-y-px hover:border-red-line hover:shadow-md">
+              <Link key={u.id} to={`/profile?id=${encodeURIComponent(u.id)}`} className="inline-flex items-center gap-2 rounded-full border border-border bg-card py-[7px] pl-[7px] pr-[13px] text-[13px] transition-[transform,border-color,box-shadow] hover:-translate-y-px hover:border-red-line hover:shadow-md">
                 <Avatar user={u} size={26} />
                 <span className="font-semibold">{u.nickname}</span>
                 <span className="size-[7px] rounded-full bg-green ring-2 ring-green-soft" />

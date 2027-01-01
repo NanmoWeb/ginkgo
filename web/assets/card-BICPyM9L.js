@@ -1,0 +1,1 @@
+import{j as s,y as e}from"./index-DocPAuHU.js";function t({className:r,...a}){return s.jsx("div",{className:e("rounded-lg border border-border bg-card p-[22px] shadow-card max-sm:p-4",r),...a})}function d({className:r,...a}){return s.jsx("h2",{className:e("m-0 mb-4 text-[15px] font-semibold tracking-[-.1px]",r),...a})}export{t as C,d as a};

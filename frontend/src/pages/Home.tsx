@@ -78,7 +78,7 @@ export default function Home() {
           className={`fixed inset-0 z-[100] grid place-items-center border-0 bg-card text-left transition-opacity duration-600 ${closing ? 'pointer-events-none opacity-0' : ''}`}
           onClick={finishIntro}
         >
-          <div className={`text-center transition-all duration-300 ${closing ? 'scale-[1.04] opacity-0' : ''}`}>
+          <div className={`text-center transition-[transform,opacity] duration-300 ${closing ? 'scale-[1.04] opacity-0' : ''}`}>
             <div className="inline-flex items-center text-primary">
               {chars.map((ch, ci) => (
                 <svg key={ci} viewBox="0 0 1024 1024" className="block h-[84px] w-[84px] overflow-visible max-sm:h-[66px] max-sm:w-[66px]" style={{ ['--d' as string]: `${(0.25 + ci * 0.62).toFixed(2)}s` }}>
@@ -87,8 +87,8 @@ export default function Home() {
               ))}
             </div>
             <div className="mx-auto mb-2.5 h-0.5 w-[120px] bg-primary" />
-            <div className="text-[13px] tracking-[.35em] text-muted-foreground">Ginkgo</div>
-            <div className="mt-3.5 text-[11px] tracking-[.12em] text-faint">轻点任意处跳过</div>
+            <div className="text-[13px] tracking-[.02em] text-muted-foreground">Ginkgo</div>
+            <div className="mt-3.5 text-[11px] text-faint">轻点任意处跳过</div>
           </div>
         </button>
       )}
