@@ -239,3 +239,24 @@
 .version-foot .foot-stamp:first-of-type { border-left: 1px solid var(--border); padding-left: 14px; }
 .version-foot .foot-time { font-variant-numeric: tabular-nums; color: var(--faint); }
 @media (max-width: 600px) { .version-foot .foot-time { display: none; } }
+
+/* 获得经验时的浮起提示（anime.js 时间轴驱动） */
+.gain-chip {
+  position: absolute;
+  right: 14px;
+  top: 12px;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--ginkgo-soft);
+  border: 1px solid var(--ginkgo-line);
+  color: var(--ginkgo);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  opacity: 0;
+  white-space: nowrap;
+}

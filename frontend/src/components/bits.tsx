@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/lib/morph'
+import { Num } from '@/lib/motion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { friendlyError } from '@/lib/format'
@@ -41,11 +42,11 @@ export function LevelBar({ user }: { user: Pick<Me, 'level' | 'xp' | 'levelStart
   return (
     <div>
       <div className="mt-2 h-[7px] overflow-hidden rounded-md bg-secondary">
-        <i className="level-bar-fill block h-full rounded-md transition-[width] duration-400" style={{ width: `${pct}%` }} />
+        <i className="level-bar-fill block h-full rounded-md transition-[width] duration-600 ease-out" style={{ width: `${pct}%` }} />
       </div>
       <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground">
-        <span>{user.xp} XP</span>
-        {target > start ? <span>距 Lv.{user.level + 1} 还差 {target - user.xp} XP</span> : <span>已满级</span>}
+        <span><Num value={user.xp} duration={620} /> XP</span>
+        {target > start ? <span>距 Lv.{user.level + 1} 还差 <Num value={target - user.xp} duration={620} /> XP</span> : <span>已满级</span>}
       </div>
     </div>
   )

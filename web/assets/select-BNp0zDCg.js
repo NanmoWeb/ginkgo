@@ -1,0 +1,1 @@
+import{r as t,j as i,o as c}from"./index-06t-plTa.js";const d=t.forwardRef(function({className:r,children:e,...o},s){return i.jsx("select",{ref:s,className:c("h-9 rounded-sm border border-border bg-card px-2.5 text-sm text-foreground","focus-visible:outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-red-soft",r),...o,children:e})});export{d as S};

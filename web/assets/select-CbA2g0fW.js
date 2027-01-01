@@ -1,1 +1,0 @@
-import{r as t,j as i,n}from"./index-BKcPqy1C.js";const d=t.forwardRef(function({className:r,children:e,...s},o){return i.jsx("select",{ref:o,className:n("h-9 rounded-sm border border-border bg-card px-2.5 text-sm text-foreground","focus-visible:outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-red-soft",r),...s,children:e})});export{d as S};

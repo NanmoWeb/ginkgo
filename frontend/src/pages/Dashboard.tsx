@@ -6,6 +6,7 @@ import { useAuth, type Me } from '@/lib/auth'
 import { useTitle } from '@/lib/hooks'
 import { fmtDate, fmtDateTime } from '@/lib/format'
 import { Icon } from '@/lib/morph'
+import { GainChip, Num, prefetchMotion, prefersReducedMotion } from '@/lib/motion'
 import { Container } from '@/components/AppShell'
 import { Avatar, EmptyBox, ErrorBox, LevelBar, PageHead } from '@/components/bits'
 import { Button } from '@/components/ui/button'
@@ -36,6 +37,7 @@ export default function Dashboard() {
   const [xpLogs, setXpLogs] = useState<XpLog[] | null>(null)
   const [error, setError] = useState('')
   const [checkinBusy, setCheckinBusy] = useState(false)
+  const [gains, setGains] = useState<{ id: number; amount: number }[]>([])
 
   const loadDevices = useCallback(async () => {
     setDevices(await api<Device[]>('/api/sessions'))
@@ -59,6 +61,7 @@ export default function Dashboard() {
   }, [loadXpLog, loadDevices, refreshMe])
 
   useEffect(() => { loadAll() }, [loadAll])
+  useEffect(() => { prefetchMotion() }, [])
 
   const checkin = async () => {
     setCheckinBusy(true)
@@ -67,7 +70,7 @@ export default function Dashboard() {
       if (!r.already) {
         await refreshMe()
         await loadXpLog()
-        toast(`签到成功 +${r.gain} XP`)
+        if (!prefersReducedMotion()) setGains(list => [...list, { id: Date.now(), amount: r.gain }])
       } else toast('今天已经签到过了')
     } catch (e) {
       toast((e as Error).message)
@@ -111,7 +114,12 @@ export default function Dashboard() {
           <>
             <Stat label="注册用户" value={dash.totalUsers} accent />
             <Stat label="当前在线" value={dash.onlineUsers} />
-            <Stat label="我的经验" value={me?.xp ?? 0} />
+            <div className="relative">
+              <Stat label="我的经验" value={me?.xp ?? 0} />
+              {gains.map(g => (
+                <GainChip key={g.id} amount={g.amount} onDone={() => setGains(list => list.filter(x => x.id !== g.id))} />
+              ))}
+            </div>
           </>
         )}
       </div>
@@ -120,8 +128,8 @@ export default function Dashboard() {
         <Card>
           <CardTitle>每日签到</CardTitle>
           <div className="text-[26px] font-bold">
-            Lv.<span>{me?.level ?? 1}</span>{' '}
-            {(me?.streak ?? 0) > 1 && <Badge variant="gold" className="align-middle text-[11px]">连续 {me!.streak} 天</Badge>}
+            Lv.<Num value={me?.level ?? 1} duration={360} />{' '}
+            {(me?.streak ?? 0) > 1 && <Badge variant="gold" className="animate-[badge-pop_.18s_ease] align-middle text-[11px]">连续 {me!.streak} 天</Badge>}
           </div>
           {me ? <LevelBar user={me} /> : <Skeleton className="mt-2 h-[7px] w-full" />}
           <Button variant="primary" className="mt-4" onClick={checkin} disabled={done || checkinBusy}>
@@ -236,7 +244,7 @@ function Stat({ label, value, accent }: { label: string; value: number; accent?:
   return (
     <div className="rounded-lg border border-border bg-card px-[22px] py-5">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={`mt-1 text-[32px] font-bold leading-tight tracking-[-1px] max-sm:text-[26px] ${accent ? 'text-primary' : ''}`}>{value}</div>
+      <Num value={value} duration={620} className={`mt-1 block text-[32px] font-bold leading-tight tracking-[-1px] max-sm:text-[26px] ${accent ? 'text-primary' : ''}`} />
     </div>
   )
 }
