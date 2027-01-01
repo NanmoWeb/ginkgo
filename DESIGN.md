@@ -176,6 +176,8 @@ shadow-lg: "0 20px 50px rgba(16,24,40,.18)"  # 仅弹窗遮罩层使用
 - **失败态**：统一 `.error-box` 红边卡——中文说明原因（`friendlyError` 映射）+ 重试按钮。禁止把浏览器原始报错（Failed to fetch）直接给用户。
 - **标签 tag**：小圆角胶囊，状态用绿/灰，连击与计数为空时隐藏而不是留空胶囊。
 - **反馈**：操作成功用底部 toast，简短一句话；不弹alert。
+- **图标**：全站唯一来源是 `app.js` 的 `ICONS` 表（IconNode 数组，与 morphicons 同构）。生成图标一律用 `Ginkgo.icon(name)`，不手写内联 `<svg>`；新增图标先改 `ICONS` 表。图标不要加 `fill`（默认 stroke 体系）。
+- **形变**：静态图标由 `hydrateIcons()` 自动接管为 morphicons 实例。只有**用户操作引发状态切换**时才调 `Ginkgo.morphIcon(el, 目标名)` 形变（主题 sun/moon、通知铃铛未读/已读、签到 zap/check、密码 eye/eyeOff），不做常驻装饰动画；`reducedMotion: 'user'` 跟随系统减少动态偏好，加载失败保持静态图标不报错。
 
 ## Do's and Don'ts
 
@@ -187,6 +189,8 @@ Do：
 
 Don't：
 - 禁止 emoji 进任何界面与文案
+- 禁止绕开 `ICONS` 表与 `Ginkgo.icon()` 手写散落 SVG 图标
+- 禁止把形变动画当装饰常驻播放、或给形变图标加 `fill`
 - 禁止紫色/蓝紫渐变、玻璃拟态、大面积毛玻璃
 - 禁止把技术路径（如 /uploads/）暴露给普通用户
 - 禁止不可逆操作不做确认、提交不做防重复

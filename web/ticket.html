@@ -185,7 +185,7 @@
         return '<div class="modal" role="dialog" aria-modal="true">' +
           '<div class="modal-head">' +
             '<h2>' + escapeHtml(categories[t.category] || '其他') + ' ' + statusTag(t) + '</h2>' +
-            '<button class="modal-close" data-close aria-label="关闭">×</button>' +
+            '<button class="modal-close" data-close aria-label="关闭">' + Ginkgo.icon('x') + '</button>' +
           '</div>' +
           '<div class="modal-body">' + timelineHTML(t) + '</div>' +
           '<div class="modal-foot">' + foot + '</div>' +
@@ -194,7 +194,7 @@
 
       function newHTML() {
         return '<div class="modal" role="dialog" aria-modal="true" style="max-width:480px">' +
-          '<div class="modal-head"><h2>新建工单</h2><button class="modal-close" data-close aria-label="关闭">×</button></div>' +
+          '<div class="modal-head"><h2>新建工单</h2><button class="modal-close" data-close aria-label="关闭">' + Ginkgo.icon('x') + '</button></div>' +
           '<form id="ticketForm">' +
             '<div class="modal-body">' +
               '<label class="field"><span>分类</span>' +

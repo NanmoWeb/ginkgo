@@ -29,6 +29,7 @@
     async function load() {
       const d = await api('/api/notifications');
       document.getElementById('summary').textContent = d.unread > 0 ? '有 ' + d.unread + ' 条未读' : '全部已读';
+      Ginkgo.syncNotifyBadge(d.unread); // 顶栏铃铛在未读/已读之间形变，徽标同步
       // 没有未读时隐藏「全部标为已读」，避免一个点了没结果的操作
       document.getElementById('readAll').style.display = d.unread > 0 ? '' : 'none';
       document.getElementById('list').innerHTML = d.list.length

@@ -62,7 +62,17 @@
       const done = u.checkInDate === today;
       const btn = document.getElementById('checkinBtn');
       btn.disabled = done;
-      btn.textContent = done ? '今天已签到' : '签到 +40 XP';
+      const label = done ? '今天已签到' : '签到 +40 XP';
+      let ico = btn.querySelector('svg[data-icon]');
+      if (!ico) {
+        // 首次渲染：闪电图标 + 文案，交给全站图标层接管
+        btn.innerHTML = Ginkgo.icon(done ? 'check' : 'zap') + '<span class="btn-label">' + label + '</span>';
+        Ginkgo.hydrateIcons(btn);
+      } else {
+        Ginkgo.morphIcon(ico, done ? 'check' : 'zap'); // 签到成功：闪电形变为对勾
+        const span = btn.querySelector('.btn-label');
+        if (span) span.textContent = label;
+      }
       document.getElementById('checkinHint').textContent = done
         ? '明天再来，连续签到奖励更高'
         : '连续签到每天额外 +10 XP，最多 +70';

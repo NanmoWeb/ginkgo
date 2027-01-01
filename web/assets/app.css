@@ -234,6 +234,18 @@ input:focus, textarea:focus, select:focus {
 }
 textarea { resize: vertical; min-height: 74px; }
 .hint { font-size: 12px; color: var(--muted); margin-top: 5px; }
+.pwd-wrap { position: relative; display: block; }
+.pwd-wrap input { padding-right: 40px; }
+.pwd-toggle {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border: 0; background: transparent; color: var(--muted);
+  cursor: pointer; border-radius: var(--radius-sm);
+  transition: color var(--ease), background var(--ease);
+}
+.pwd-toggle:hover { color: var(--ink); background: var(--soft); }
+.pwd-toggle svg { width: 17px; height: 17px; }
+.pwd-toggle:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 
 /* 按钮 */
 .btn {
@@ -262,6 +274,7 @@ textarea { resize: vertical; min-height: 74px; }
   border-radius: 50%; opacity: .8;
   animation: ginkgo-spin .7s linear infinite;
 }
+.btn svg { width: 15px; height: 15px; flex: none; }
 
 /* 卡片列表 / 用户广场 */
 .user-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
@@ -428,7 +441,9 @@ textarea { resize: vertical; min-height: 74px; }
   padding: 0 4px; border-radius: 8px; background: var(--red); color: var(--on-red);
   font-size: 10px; line-height: 16px; text-align: center; font-weight: 600;
   box-shadow: 0 0 0 2px var(--bg);
+  animation: badge-pop .18s var(--ease);
 }
+@keyframes badge-pop { from { transform: scale(.4); opacity: 0 } to { transform: none; opacity: 1 } }
 
 /* 用户广场筛选 */
 .filter-bar {
@@ -502,9 +517,11 @@ textarea { resize: vertical; min-height: 74px; }
 .modal-head h2 { font-size: 15px; margin: 0; min-width: 0; }
 .modal-close {
   border: 0; background: transparent; color: var(--muted); font: inherit;
-  font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 7px; border-radius: var(--radius-sm);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; cursor: pointer; padding: 0; border-radius: var(--radius-sm);
   flex: none;
 }
+.modal-close svg { width: 16px; height: 16px; }
 .modal-close:hover { background: var(--soft); color: var(--ink); }
 .modal-close:focus-visible, .btn:focus-visible, .theme-btn:focus-visible, .nav a:focus-visible {
   outline: 2px solid var(--red); outline-offset: 2px;
