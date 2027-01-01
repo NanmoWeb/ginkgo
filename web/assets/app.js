@@ -268,6 +268,39 @@
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (icons[name] || '') + '</svg>';
   }
 
+  // ---- 主题图标形变（morphicons 2.0.2，MIT，vendor 单文件按需加载）----
+  // 只在用户点击切换深浅色时发生一次形变，不做任何常驻动画；系统减少动态偏好时直接跳变。
+  const MORPH_SUN = [
+    ['circle', { cx: '12', cy: '12', r: '4' }],
+    ['path', { d: 'M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41' }]
+  ];
+  const MORPH_MOON = [['path', { d: 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z' }]];
+  let morphMod = null;
+  let morphLoading = null;
+  let themeMorph = null; // { btn, inst }
+  function loadMorph() {
+    if (!morphLoading) {
+      morphLoading = import('/assets/vendor/morphicons.dom.min.js')
+        .then(m => (morphMod = m)).catch(() => null);
+    }
+    return morphLoading;
+  }
+  async function paintThemeIcon(tb, next) {
+    const wantDark = next === 'dark';
+    const target = wantDark ? MORPH_SUN : MORPH_MOON;
+    let m = morphMod || await loadMorph();
+    if (!m) { tb.innerHTML = icon(wantDark ? 'sun' : 'moon'); return; } // 加载失败回退静态图标
+    if (themeMorph && themeMorph.btn === tb) {
+      themeMorph.inst.morphTo(target);
+      return;
+    }
+    tb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path></path></svg>';
+    const pathEl = tb.querySelector('path');
+    const inst = m.createMorph(pathEl, wantDark ? MORPH_MOON : MORPH_SUN, { reducedMotion: 'user', strokeWidth: 1.8 });
+    themeMorph = { btn: tb, inst };
+    inst.morphTo(target);
+  }
+
   // 未手动选择主题时跟随系统变化（首次主题由 <head> 内联脚本在绘制前定好）
   if (window.matchMedia) {
     const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -277,7 +310,7 @@
       if (saved === 'light' || saved === 'dark') return;
       document.documentElement.dataset.theme = e.matches ? 'dark' : 'light';
       const tb = document.getElementById('themeBtn');
-      if (tb) tb.innerHTML = icon(e.matches ? 'sun' : 'moon');
+      if (tb) { themeMorph = null; tb.innerHTML = icon(e.matches ? 'sun' : 'moon'); }
     });
   }
 
@@ -341,12 +374,18 @@
       '<nav class="nav">' + links + '</nav>' +
       '<div class="right">' + themeBtn + right + '</div>';
     const tb = document.getElementById('themeBtn');
-    if (tb) tb.onclick = () => {
-      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = next;
-      try { localStorage.setItem('ginkgo_theme', next); } catch (e) {}
-      tb.innerHTML = icon(next === 'dark' ? 'sun' : 'moon');
-    };
+    if (tb) {
+      tb.onclick = () => {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem('ginkgo_theme', next); } catch (e) {}
+        paintThemeIcon(tb, next);
+      };
+      // 悬停/聚焦时预热形变模块，首次点击即可丝滑过渡
+      const warm = () => { loadMorph(); tb.removeEventListener('pointerenter', warm); tb.removeEventListener('focus', warm); };
+      tb.addEventListener('pointerenter', warm);
+      tb.addEventListener('focus', warm);
+    }
     // 移动端底部导航：复用同一份导航项，桌面由 CSS 隐藏
     let bottom = document.getElementById('bottomNav');
     if (u) {
