@@ -47,15 +47,19 @@
     }
     .intro-line {
       width: 0; height: 2px; margin: 8px auto 10px; background: var(--red);
-      animation: introLine .32s ease 3.25s forwards;
+      animation: introLine .32s ease 2.15s forwards;
     }
     .intro-sub {
       font-size: 13px; letter-spacing: .35em; color: var(--muted);
-      opacity: 0; animation: introSub .38s ease 3.4s forwards;
+      opacity: 0; animation: introSub .38s ease 2.3s forwards;
+    }
+    .intro-skip {
+      font-size: 11px; color: var(--faint); margin-top: 14px; letter-spacing: .12em;
+      opacity: 0; animation: introSub .4s ease 1.5s forwards;
     }
     .intro-spin {
-      width: 28px; height: 28px; margin: 20px auto 0;
-      opacity: 0; animation: introSpinIn .3s ease 3.7s forwards;
+      width: 28px; height: 28px; margin: 12px auto 0;
+      opacity: 0; animation: introSpinIn .3s ease 2.55s forwards;
     }
     .intro-spin svg {
       display: block; width: 100%; height: 100%; color: var(--red);
@@ -115,6 +119,7 @@
       <div class="intro-title"></div>
       <div class="intro-line"></div>
       <div class="intro-sub">Ginkgo</div>
+      <div class="intro-skip">轻点任意处跳过</div>
       <div class="intro-spin">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".18"/>
@@ -213,8 +218,8 @@
       openTimer = setTimeout(() => {
         intro.classList.add('open');
         document.body.classList.add('intro-reveal');
-      }, 4300);
-      endTimer = setTimeout(finish, 5000);
+      }, 3150);
+      endTimer = setTimeout(finish, 3650);
     })();
   </script>
 </body>

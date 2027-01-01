@@ -29,6 +29,8 @@
     async function load() {
       const d = await api('/api/notifications');
       document.getElementById('summary').textContent = d.unread > 0 ? '有 ' + d.unread + ' 条未读' : '全部已读';
+      // 没有未读时隐藏「全部标为已读」，避免一个点了没结果的操作
+      document.getElementById('readAll').style.display = d.unread > 0 ? '' : 'none';
       document.getElementById('list').innerHTML = d.list.length
         ? d.list.map(n =>
             '<li class="' + (n.read ? '' : 'unread') + '">' +
@@ -36,16 +38,20 @@
                 '<span class="d">' + escapeHtml(n.createdAt.slice(0, 10)) + '</span></div>' +
               '<div class="b">' + escapeHtml(n.body) + '</div>' +
             '</li>').join('')
-        : '<li class="empty">还没有个人消息</li>';
+        : '<li><div class="empty-box"><h3>还没有个人消息</h3><p>资料申请结果、管理员回复会出现在这里。</p></div></li>';
     }
 
     (async () => {
       await requireLogin();
       document.getElementById('list').innerHTML = skeletonHTML('list', 4);
-      await load();
+      try { await load(); }
+      catch (e) { Ginkgo.showError(document.getElementById('list').parentElement, e.message, async () => { try { await load(); } catch (_) {} }); }
       document.getElementById('readAll').onclick = async () => {
+        const btn = document.getElementById('readAll');
+        Ginkgo.setBusy(btn, true);
         try { await api('/api/notifications', { method: 'POST' }); await load(); toast('已全部标为已读'); }
         catch (e) { toast(e.message); }
+        Ginkgo.setBusy(btn, false);
       };
     })().catch(e => toast(e.message));
   </script>

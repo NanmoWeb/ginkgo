@@ -254,6 +254,14 @@ textarea { resize: vertical; min-height: 74px; }
 .btn.danger:hover { background: var(--red-hover); border-color: var(--red-line); }
 .btn.sm { padding: 5px 11px; font-size: 12px; }
 .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+/* 按钮内联加载圈：提交期间禁用并转圈，防重复点击 */
+.btn.busy { pointer-events: none; opacity: .7; }
+.btn .btn-spin {
+  width: 13px; height: 13px; flex: none;
+  border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; opacity: .8;
+  animation: ginkgo-spin .7s linear infinite;
+}
 
 /* 卡片列表 / 用户广场 */
 .user-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
@@ -282,6 +290,9 @@ textarea { resize: vertical; min-height: 74px; }
 .profile-banner.has-image { background-color: var(--soft); }
 .profile-body { position: relative; padding: 0 20px 20px; }
 .profile-body .avatar { border: 3px solid var(--panel); box-shadow: 0 2px 10px rgba(16, 24, 40, .12); }
+/* 压在横幅上的昵称与 handle 用白字加投影，浅色/深色背景与自定义背景图都保持可读 */
+.banner-name { color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, .35); }
+.banner-handle { color: rgba(255, 255, 255, .92); text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }
 .req-status { font-size: 11px; padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
 .req-status.pending { background: var(--warn-soft); color: var(--warn-ink); }
 .req-status.approved { background: var(--green-soft); color: var(--green-ink); }
@@ -294,6 +305,9 @@ textarea { resize: vertical; min-height: 74px; }
 .list .t { font-weight: 600; }
 .list .b { color: var(--muted); font-size: 13px; }
 .list .d { color: var(--faint); font-size: 12px; float: right; }
+/* 长昵称、长签名、长文本行内断词，避免撑破卡片 */
+.user-card .name, .user-card .sig, .list .t, .list .b,
+.online-person .t, .msg-card .who .t, .stat .value { overflow-wrap: anywhere; }
 
 /* 登录注册 */
 .auth-wrap { max-width: 420px; margin: 64px auto; }
@@ -322,6 +336,24 @@ textarea { resize: vertical; min-height: 74px; }
 
 .empty { color: var(--muted); text-align: center; padding: 32px; font-size: 13px; }
 .required::after { content: " *"; color: var(--red); }
+
+/* 空态卡：虚线框 + 主标题 + 说明 + 可选的下一步动作，各页复用同一结构 */
+.empty-box {
+  background: var(--panel); border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg); padding: 44px 20px; text-align: center; color: var(--muted);
+}
+.empty-box h3 { margin: 0 0 6px; color: var(--ink); font-size: 15px; }
+.empty-box p { margin: 0; font-size: 13px; line-height: 1.7; }
+.empty-box .actions { margin-top: 18px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+/* 加载失败态：说清原因，给出重试这一条明确的下一步 */
+.error-box {
+  background: var(--panel); border: 1px solid var(--red-line);
+  border-radius: var(--radius-lg); padding: 36px 20px; text-align: center;
+}
+.error-box h3 { margin: 0 0 6px; color: var(--red); font-size: 15px; }
+.error-box p { margin: 0 auto; max-width: 460px; color: var(--muted); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.error-box .actions { margin-top: 16px; }
 
 /* 加载态：细圆环 + 骨架屏，克制不跳版 */
 @keyframes ginkgo-spin { to { transform: rotate(360deg); } }
@@ -406,8 +438,8 @@ textarea { resize: vertical; min-height: 74px; }
 }
 .filter-bar input, .filter-bar select { width: auto; min-width: 130px; }
 .filter-bar .grow { flex: 1; min-width: 200px; }
-.filter-bar .check { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; color: var(--muted); }
-.filter-bar .check input { width: auto; accent-color: var(--red); }
+.filter-bar .check { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; color: var(--muted); cursor: pointer; }
+.filter-bar .check input { width: auto; min-width: 0; accent-color: var(--red); }
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 24px; }
 .pager-info { color: var(--muted); font-size: 13px; }
 
@@ -474,6 +506,9 @@ textarea { resize: vertical; min-height: 74px; }
   flex: none;
 }
 .modal-close:hover { background: var(--soft); color: var(--ink); }
+.modal-close:focus-visible, .btn:focus-visible, .theme-btn:focus-visible, .nav a:focus-visible {
+  outline: 2px solid var(--red); outline-offset: 2px;
+}
 .modal-body { padding: 18px 20px; overflow-y: auto; }
 .modal-foot {
   display: flex; gap: 8px; justify-content: flex-end; align-items: center;
@@ -535,12 +570,6 @@ textarea { resize: vertical; min-height: 74px; }
   padding: 5px 12px; border-radius: 6px; cursor: pointer;
 }
 .tk-tabs button.active { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
-.tk-empty {
-  background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius-lg);
-  padding: 48px 20px; text-align: center; color: var(--muted);
-}
-.tk-empty h3 { margin: 0 0 6px; color: var(--ink); font-size: 15px; }
-.tk-empty p { margin: 0; font-size: 13px; }
 .tk-pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; color: var(--muted); font-size: 13px; }
 
 /* 未登录引导卡片 */

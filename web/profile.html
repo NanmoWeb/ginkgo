@@ -35,8 +35,8 @@
         '<div class="row" style="align-items:flex-start">' +
           avatarHTML(user, 'lg') +
           '<div style="flex:1">' +
-            '<h1 style="margin:0;font-size:22px">' + escapeHtml(user.nickname) + '</h1>' +
-            '<div class="sub">@' + escapeHtml(user.handle || user.username) + '</div>' +
+            '<h1 class="banner-name" style="margin:0;font-size:22px">' + escapeHtml(user.nickname) + '</h1>' +
+            '<div class="sub banner-handle">@' + escapeHtml(user.handle || user.username) + '</div>' +
             '<p style="color:var(--muted);margin:10px 0">' + escapeHtml(user.signature || '这个人很低调，什么也没写。') + '</p>' +
             '<div><span class="lv-badge">Lv.' + user.level + '</span> ' +
               (user.online ? '<span class="tag red">在线</span>' : '<span class="tag">离线</span>') +
@@ -52,15 +52,15 @@
           '<div><div class="sub">用户名</div><div>' + escapeHtml(user.username) + '</div></div>' +
           (user.schoolId
             ? '<div><div class="sub">学校</div><div>' + escapeHtml(schoolLabel(user.schoolId)) + '</div></div>'
-            : '<div><div class="sub">学号</div><div>' + escapeHtml(user.studentNo || '—') + '</div></div>') +
-          '<div><div class="sub">真实姓名</div><div>' + escapeHtml(user.realName || '—') + '</div></div>' +
-          '<div><div class="sub">毕业届</div><div>' + escapeHtml(user.gradYear || '—') + '</div></div>' +
-          '<div><div class="sub">班级</div><div>' + escapeHtml(user.className || '—') + '</div></div>' +
-          '<div><div class="sub">分校</div><div>' + escapeHtml(user.campus || '—') + '</div></div>' +
+            : '<div><div class="sub">学号</div><div>' + escapeHtml(user.studentNo || '未绑定') + '</div></div>') +
+          '<div><div class="sub">真实姓名</div><div>' + escapeHtml(user.realName || '未填写') + '</div></div>' +
+          '<div><div class="sub">毕业届</div><div>' + escapeHtml(user.gradYear || '未填写') + '</div></div>' +
+          '<div><div class="sub">班级</div><div>' + escapeHtml(user.className || '未填写') + '</div></div>' +
+          '<div><div class="sub">分校</div><div>' + escapeHtml(user.campus || '未填写') + '</div></div>' +
           '<div><div class="sub">经验值</div><div>' + user.xp + ' XP</div></div>' +
         '</div>' +
         '</div>'; // profile-body
-    })().catch(e => Ginkgo.toast(e.message));
+    })().catch(e => Ginkgo.showError(document.getElementById('profileCard'), e.message, () => location.reload()));
   </script>
 </body>
 </html>

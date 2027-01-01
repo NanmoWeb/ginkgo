@@ -39,6 +39,131 @@
     el._t = setTimeout(() => el.classList.remove('show'), 2200);
   }
 
+  // ---- 弹窗：全站统一的遮罩、滚动锁定、Esc 与点遮罩关闭 ----
+  let _modalKeyHandler = null;
+  function openModal(html, opts) {
+    opts = opts || {};
+    let mask = document.getElementById('modalMask');
+    if (!mask) {
+      mask = document.createElement('div');
+      mask.id = 'modalMask';
+      mask.className = 'modal-mask';
+      document.body.appendChild(mask);
+    }
+    mask.innerHTML = html;
+    mask.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    mask.onclick = e => {
+      if (e.target.closest('[data-close]') || (e.target === mask && opts.dismissable !== false)) closeModal();
+    };
+    if (opts.onClose) mask._onClose = opts.onClose;
+    if (_modalKeyHandler) document.removeEventListener('keydown', _modalKeyHandler);
+    _modalKeyHandler = e => {
+      if (e.key === 'Escape' && document.getElementById('modalMask')?.style.display === 'flex') closeModal();
+    };
+    document.addEventListener('keydown', _modalKeyHandler);
+    // 焦点进弹窗：优先确认按钮，其次第一个可聚焦元素
+    const target = mask.querySelector('[data-autofocus]') || mask.querySelector('.modal-foot .btn.primary, .modal-foot button, .modal-close');
+    if (target) setTimeout(() => target.focus(), 30);
+    return mask;
+  }
+  function closeModal() {
+    const mask = document.getElementById('modalMask');
+    if (!mask || mask.style.display === 'none') return;
+    mask.style.display = 'none';
+    mask.innerHTML = '';
+    document.body.style.overflow = '';
+    const cb = mask._onClose;
+    mask._onClose = null;
+    if (_modalKeyHandler) { document.removeEventListener('keydown', _modalKeyHandler); _modalKeyHandler = null; }
+    if (cb) cb();
+  }
+
+  // 确认框：不可逆操作前再问一次；确认返回 true，取消 / Esc / 点遮罩返回 false
+  function confirmDialog(opts) {
+    return new Promise(resolve => {
+      const done = v => { closeModal(); resolve(v); };
+      const html =
+        '<div class="modal" role="alertdialog" aria-modal="true" style="max-width:400px">' +
+          '<div class="modal-head"><h2>' + escapeHtml(opts.title || '确认操作') + '</h2>' +
+            '<button class="modal-close" data-cancel aria-label="关闭">×</button></div>' +
+          '<div class="modal-body"><p style="margin:0;color:var(--muted);font-size:13px;line-height:1.8">' +
+            (opts.body || '') + '</p></div>' +
+          '<div class="modal-foot">' +
+            '<button class="btn sm" data-cancel>取消</button>' +
+            '<button class="btn sm ' + (opts.danger ? 'danger' : 'primary') + '" data-ok data-autofocus>' +
+              escapeHtml(opts.confirmText || '确认') + '</button>' +
+          '</div>' +
+        '</div>';
+      const mask = openModal(html, { onClose: () => resolve(false) });
+      // onClose 已 resolve(false)，这里确认时先移除 onClose 再关，避免双触发
+      mask.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { mask._onClose = null; done(true); });
+      mask.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { mask._onClose = null; done(false); });
+      if (opts.dismissable === false) mask.onclick = null;
+    });
+  }
+
+  // 页面里写死的静态弹窗（.modal-mask 结构）：绑定 Esc / 点遮罩关闭与焦点，返回 open / close
+  function wireStaticModal(mask) {
+    let keyHandler = null;
+    const close = () => {
+      mask.style.display = 'none';
+      document.body.style.overflow = '';
+      if (keyHandler) { document.removeEventListener('keydown', keyHandler); keyHandler = null; }
+    };
+    const open = () => {
+      mask.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+      mask.onclick = e => { if (e.target === mask) close(); };
+      if (keyHandler) document.removeEventListener('keydown', keyHandler);
+      keyHandler = e => { if (e.key === 'Escape') close(); };
+      document.addEventListener('keydown', keyHandler);
+      const target = mask.querySelector('[data-autofocus]') || mask.querySelector('.modal-foot .btn.primary, .modal-foot button, .modal-close');
+      if (target) setTimeout(() => target.focus(), 30);
+    };
+    mask.querySelectorAll('[data-close-mask]').forEach(b => b.addEventListener('click', close));
+    return { open, close };
+  }
+
+  // 按钮加载态：提交期间禁用并显示转圈，防止重复提交（label.btn 同样适用）
+  function setBusy(btn, busy, label) {
+    if (!btn) return;
+    if (busy) {
+      if (!btn.dataset.label) btn.dataset.label = btn.innerHTML;
+      btn.innerHTML = '<span class="btn-spin" aria-hidden="true"></span>' + (label || '处理中…');
+      btn.classList.add('busy');
+      if (btn.disabled !== undefined) btn.disabled = true;
+    } else {
+      btn.innerHTML = btn.dataset.label || btn.innerHTML;
+      btn.classList.remove('busy');
+      if (btn.disabled !== undefined) btn.disabled = false;
+      delete btn.dataset.label;
+    }
+  }
+
+  // 把底层报错翻译成用户能懂、知道下一步怎么办的文案
+  function friendlyError(msg) {
+    const s = String(msg || '');
+    if (/Failed to fetch|NetworkError|Load failed/i.test(s))
+      return '网络连接失败，请检查网络后重试。';
+    if (/\b5\d\d\b|Internal Server Error|Bad Gateway|Service Unavailable/i.test(s))
+      return '服务暂时不可用，请稍后再试；若持续出现请联系管理员。';
+    if (/\b4\d\d\b/i.test(s))
+      return '请求未通过，请刷新页面后重新登录再试。';
+    return s || '加载失败，请稍后再试。';
+  }
+
+  // 加载失败态：说明原因，提供重试按钮
+  function errorHTML(msg, retryLabel) {
+    return '<div class="error-box"><h3>加载失败</h3><p>' + escapeHtml(friendlyError(msg)) +
+      '</p><div class="actions"><button class="btn sm" data-retry>' + escapeHtml(retryLabel || '重试') + '</button></div></div>';
+  }
+  function showError(el, msg, retryFn) {
+    el.innerHTML = errorHTML(msg);
+    const btn = el.querySelector('[data-retry]');
+    if (btn && retryFn) btn.onclick = () => { btn.disabled = true; retryFn(); };
+  }
+
   function escapeHtml(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -279,6 +404,7 @@
   window.Ginkgo = {
     api, toast, escapeHtml, avatarHTML, bannerURL, levelBarHTML,
     loadingHTML, skeletonHTML,
+    openModal, closeModal, confirmDialog, wireStaticModal, setBusy, showError, friendlyError,
     currentUser, requireLogin, renderTopbar, startHeartbeat
   };
 })();

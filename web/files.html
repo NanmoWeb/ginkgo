@@ -21,14 +21,16 @@
       const me = await requireLogin(); if (!me) return;
       const card = document.getElementById('fileCard');
       if (!me.avatar) {
-        card.innerHTML = '<div class="empty">还没有上传任何文件。到 <a href="/settings">设置页</a> 上传头像吧。</div>';
+        card.innerHTML = '<div class="empty-box"><h3>还没有上传任何文件</h3>' +
+          '<p>头像和主页背景图会保存在这里。</p>' +
+          '<div class="actions"><a class="btn sm primary" href="/settings">去设置页上传</a></div></div>';
         return;
       }
       card.innerHTML =
         '<div class="row">' + avatarHTML(me, 'lg') +
         '<div><div class="t">' + escapeHtml(me.avatar) + '</div>' +
-        '<div class="b">类型：头像 · 存储于 /uploads/</div></div></div>';
-    })().catch(e => Ginkgo.toast(e.message));
+        '<div class="b">类型：头像图片</div></div></div>';
+    })().catch(e => Ginkgo.showError(document.getElementById('fileCard'), e.message, () => location.reload()));
   </script>
 </body>
 </html>

@@ -57,7 +57,7 @@
               '</div>' +
             '</a>'
           ).join('')
-        : '<div class="empty">没有符合条件的用户</div>';
+        : '<div class="empty-box" style="grid-column:1/-1"><h3>没有符合条件的用户</h3><p>试试换个关键词，或清空筛选条件。</p></div>';
     }
 
     function renderPager(d) {
@@ -77,12 +77,16 @@
     }
 
     async function load(skel) {
-      if (skel) document.getElementById('users').innerHTML = skeletonHTML('cards', 6);
+      const grid = document.getElementById('users');
+      if (skel) grid.innerHTML = skeletonHTML('cards', 6);
       try {
         const d = await api(qs());
         render(d.list);
         renderPager(d);
-      } catch (e) { Ginkgo.toast(e.message); }
+      } catch (e) {
+        Ginkgo.showError(grid, e.message, () => load(true));
+        document.getElementById('pager').innerHTML = '';
+      }
     }
 
     function fillSelect(id, values) {

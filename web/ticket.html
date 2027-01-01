@@ -55,12 +55,13 @@
   </main>
 
   <div id="tkGate"></div>
-  <div class="modal-mask" id="modalMask" style="display:none"></div>
+  <!-- 弹窗遮罩：内容由 openModal 注入，Esc / 点遮罩 / 关闭按钮都可退出 -->
+  <div id="modalMask" class="modal-mask" style="display:none"></div>
 
   <script src="/assets/app.js"></script>
   <script>
     (() => {
-      const { api, toast, escapeHtml, avatarHTML, skeletonHTML, currentUser } = Ginkgo;
+      const { api, toast, escapeHtml, avatarHTML, skeletonHTML, currentUser, openModal, closeModal, setBusy } = Ginkgo;
       const categories = {
         feedback: '问题反馈', suggestion: '功能建议', appeal: '账号申诉',
         report: '举报', other: '其他'
@@ -96,7 +97,7 @@
 
       let me = null, tickets = [], total = 0, page = 1, size = 12;
       let showAll = new URLSearchParams(location.search).get('all') === '1';
-      let currentId = null, timer = null;
+      let timer = null;
 
       const qs = () => {
         const p = new URLSearchParams();
@@ -110,25 +111,6 @@
         if (q) p.set('q', q);
         return p.toString();
       };
-
-      function openModal(html) {
-        const mask = document.getElementById('modalMask');
-        mask.innerHTML = html;
-        mask.style.display = 'flex';
-        document.body.style.overflow = 'hidden';
-      }
-      function closeModal() {
-        const mask = document.getElementById('modalMask');
-        mask.style.display = 'none'; mask.innerHTML = '';
-        document.body.style.overflow = '';
-        currentId = null;
-      }
-      document.getElementById('modalMask').addEventListener('click', e => {
-        if (e.target.id === 'modalMask' || e.target.closest('[data-close]')) closeModal();
-      });
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && document.getElementById('modalMask').style.display === 'flex') closeModal();
-    });
 
       function gateHTML() {
         return '<div class="tk-gate">' +
@@ -225,36 +207,44 @@
                 '</select></label>' +
               '<div class="sub" id="catDesc" style="margin:-4px 0 12px">' + catDesc.feedback + '</div>' +
               '<label class="field"><span>内容</span>' +
-                '<textarea id="newContent" maxlength="1000" placeholder="把遇到的问题或建议写清楚，方便我们处理"></textarea></label>' +
+                '<textarea id="newContent" maxlength="1000" required placeholder="把遇到的问题或建议写清楚，方便我们处理"></textarea></label>' +
               '<div class="sub" style="margin-top:-4px">提交后可在工单详情中继续补充信息，管理员回复会显示在时间线中。</div>' +
             '</div>' +
             '<div class="modal-foot"><button type="button" class="btn sm" data-close>取消</button>' +
-              '<button class="btn primary sm" type="submit">提交工单</button></div>' +
+              '<button class="btn primary sm" type="submit" data-autofocus>提交工单</button></div>' +
           '</form>' +
         '</div>';
       }
 
       function bindDetail(t) {
         const replyBtn = document.getElementById('replyBtn');
-        if (replyBtn) replyBtn.onclick = async () => {
+        const send = async () => {
           const input = document.getElementById('replyInput');
           const content = input ? input.value.trim() : '';
-          if (!content) { toast('先写点内容'); return; }
+          if (!content) { toast('先写点内容'); input && input.focus(); return; }
+          setBusy(replyBtn, true, '发送中…');
           try {
             await api('/api/tickets/reply', { method: 'POST', json: { id: t.id, content } });
             toast('回复已发送');
             await load(); openDetail(t.id);
           } catch (e) { toast(e.message); }
+          setBusy(replyBtn, false, '回复');
         };
+        if (replyBtn) {
+          replyBtn.onclick = send;
+          const ri = document.getElementById('replyInput');
+          if (ri) ri.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+        }
         document.querySelectorAll('.modal-foot .status-btn').forEach(btn => {
           btn.onclick = async () => {
+            setBusy(btn, true);
             try {
               await api('/api/tickets/status', {
                 method: 'POST', json: { id: t.id, status: btn.dataset.status }
               });
               toast({ closed: '已关闭', locked: '已锁定', open: '已重新打开' }[btn.dataset.status] || '已更新');
               await load(); openDetail(t.id);
-            } catch (e) { toast(e.message); }
+            } catch (e) { toast(e.message); setBusy(btn, false); }
           };
         });
       }
@@ -264,11 +254,10 @@
         if (!t) {
           try {
             const d = await api('/api/tickets?id=' + encodeURIComponent(id));
-            currentId = id; openModal(detailHTML(d)); bindDetail(d);
+            openModal(detailHTML(d)); bindDetail(d);
           } catch (e) { toast(e.message); }
           return;
         }
-        currentId = id;
         openModal(detailHTML(t));
         bindDetail(t);
       }
@@ -288,15 +277,23 @@
       async function load(skel) {
         const el = document.getElementById('ticketList');
         if (skel) el.innerHTML = skeletonHTML('cards', 4);
-        const d = await api('/api/tickets?' + qs());
+        let d;
+        try { d = await api('/api/tickets?' + qs()); }
+        catch (e) {
+          Ginkgo.showError(el, e.message, () => load(true));
+          document.getElementById('pager').innerHTML = '';
+          return;
+        }
         tickets = d.list || []; total = d.total || 0;
         document.querySelectorAll('#scopeTabs button').forEach(b => {
           b.className = b.dataset.scope === (showAll && me.role === 'admin' ? 'all' : 'mine') ? 'active' : '';
         });
         if (!tickets.length) {
-          el.innerHTML = '<div class="tk-empty" style="grid-column:1/-1"><h3>暂无工单</h3><p>' +
+          el.innerHTML = '<div class="empty-box" style="grid-column:1/-1"><h3>暂无工单</h3><p>' +
             (page > 1 ? '这一页没有内容，返回上一页看看。' : '没有找到匹配的工单，试试调整筛选条件或提交第一个工单。') +
-            '</p></div>';
+            '</p><div class="actions"><button class="btn sm primary" id="emptyNew">新建工单</button></div></div>';
+          const en = document.getElementById('emptyNew');
+          if (en) en.onclick = () => document.getElementById('newBtn').click();
         } else {
           el.innerHTML = tickets.map(cardHTML).join('');
           el.querySelectorAll('.ticket-card').forEach(card => {
@@ -332,10 +329,13 @@
             e.preventDefault();
             const category = sel.value;
             const content = document.getElementById('newContent').value.trim();
+            const btn = e.target.querySelector('button[type=submit]');
+            setBusy(btn, true, '提交中…');
             try {
               await api('/api/tickets', { method: 'POST', json: { category, content } });
               closeModal(); toast('工单已提交'); page = 1; await load();
             } catch (err) { toast(err.message); }
+            setBusy(btn, false, '提交工单');
           };
         };
         document.querySelectorAll('#scopeTabs button').forEach(b => {

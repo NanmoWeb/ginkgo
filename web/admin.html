@@ -16,13 +16,12 @@
       <div class="card mt">
         <h2>发布站内通知</h2>
         <form id="noticeForm">
-          <label class="field"><span>标题</span><input id="noticeTitle" maxlength="60" placeholder="例如：银杏季活动开始"></label>
-          <label class="field"><span>正文</span><textarea id="noticeBody" maxlength="500" placeholder="通知内容"></textarea></label>
+          <label class="field"><span>标题</span><input id="noticeTitle" maxlength="60" placeholder="例如：银杏季活动开始" required></label>
+          <label class="field"><span>正文</span><textarea id="noticeBody" maxlength="500" placeholder="通知内容" required></textarea></label>
           <button class="btn primary" type="submit">发布通知</button>
         </form>
-        <div class="divider"></div>
-        <div class="sub">最近发布</div>
-        <ul class="list mt" id="noticeList"></ul>
+        <div class="divider">最近发布</div>
+        <ul class="list" id="noticeList"></ul>
       </div>
       <div class="card mt">
         <h2>工单处理</h2>
@@ -47,7 +46,7 @@
   <script src="/assets/app.js"></script>
   <script>
     Ginkgo.renderTopbar('admin');
-    const { api, escapeHtml, requireLogin, skeletonHTML } = Ginkgo;
+    const { api, escapeHtml, requireLogin, skeletonHTML, confirmDialog, setBusy } = Ginkgo;
     (async () => {
       const me = await requireLogin(); if (!me) return;
       if (me.role !== 'admin') { document.getElementById('denied').style.display = 'block'; return; }
@@ -73,7 +72,7 @@
           '<td>' + escapeHtml(u.username) + '</td>' +
           '<td>' + (u.studentNo ? escapeHtml(u.studentNo) + ' / ' : '') + escapeHtml(u.gradYear) + ' / ' + escapeHtml(u.className) + '</td>' +
           '<td>' + (u.role === 'admin' ? '<span class="tag red">管理员</span>' : '学生') + '</td>' +
-          '<td>' + (u.online ? '在线' : '离线') + '</td>' +
+          '<td>' + (u.online ? '<span class="tag green">在线</span>' : '<span class="tag gray">离线</span>') + '</td>' +
         '</tr>').join('');
 
       // ---- 字段修改申请审核 ----
@@ -103,11 +102,20 @@
                 '<button class="btn sm" data-id="' + r.id + '" data-action="reject">驳回</button></div>' : '') +
           '</div>'
         ).join('');
-        // 绑定审核按钮
+        // 绑定审核按钮：驳回不可逆，先确认一次
         el.querySelectorAll('button[data-action]').forEach(btn => {
           btn.onclick = async () => {
             const id = btn.dataset.id, action = btn.dataset.action;
+            if (action === 'reject') {
+              const ok = await confirmDialog({
+                title: '驳回这条修改申请？',
+                body: '驳回后会通知申请人，对方可以补充理由后再次提交。',
+                confirmText: '驳回申请', danger: true
+              });
+              if (!ok) return;
+            }
             const noteInput = document.getElementById('note-' + id);
+            setBusy(btn, true);
             try {
               await api('/api/admin/change-requests/review', {
                 method: 'POST',
@@ -115,7 +123,7 @@
               });
               Ginkgo.toast(action === 'approve' ? '已通过申请' : '已驳回申请');
               loadRequests();
-            } catch (err) { Ginkgo.toast(err.message); }
+            } catch (err) { Ginkgo.toast(err.message); setBusy(btn, false); }
           };
         });
       }
@@ -136,6 +144,8 @@
         e.preventDefault();
         const title = document.getElementById('noticeTitle').value.trim();
         const body = document.getElementById('noticeBody').value.trim();
+        const btn = e.target.querySelector('button[type=submit]');
+        setBusy(btn, true);
         try {
           await api('/api/notices', { method: 'POST', json: { title, body } });
           document.getElementById('noticeTitle').value = '';
@@ -143,8 +153,9 @@
           Ginkgo.toast('通知已发布');
           await loadNotices();
         } catch (err) { Ginkgo.toast(err.message); }
+        setBusy(btn, false);
       };
-    })().catch(e => Ginkgo.toast(e.message));
+    })().catch(e => Ginkgo.showError(document.getElementById('requestList'), e.message, () => location.reload()));
   </script>
 </body>
 </html>

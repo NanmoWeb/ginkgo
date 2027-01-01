@@ -55,7 +55,9 @@
 
     function paintCheckin(u) {
       document.getElementById('myLevel').textContent = u.level;
-      document.getElementById('myStreak').textContent = u.streak > 1 ? '连续 ' + u.streak + ' 天' : '';
+      const streakEl = document.getElementById('myStreak');
+      streakEl.textContent = u.streak > 1 ? '连续 ' + u.streak + ' 天' : '';
+      streakEl.style.display = u.streak > 1 ? '' : 'none'; // 空 tag 会留下一个红胶囊，直接隐藏
       document.getElementById('myLevelBar').innerHTML = levelBarHTML(u);
       const done = u.checkInDate === today;
       const btn = document.getElementById('checkinBtn');
@@ -100,50 +102,72 @@
 
     (async () => {
       me = await requireLogin(); if (!me) return;
-      document.getElementById('stats').innerHTML = skeletonHTML('stats', 3);
-      document.getElementById('myLevelBar').innerHTML = '<div class="skeleton sk-line" style="width:100%;height:7px;margin:0"></div>';
-      document.getElementById('xpLog').innerHTML = skeletonHTML('list', 2);
-      document.getElementById('devices').innerHTML = skeletonHTML('list', 2);
-      document.getElementById('online').innerHTML = skeletonHTML('people', 5);
-      document.getElementById('recent').innerHTML = skeletonHTML('list', 2);
-      document.getElementById('notices').innerHTML = skeletonHTML('list', 2);
-      const d = await api('/api/dashboard');
-      document.getElementById('stats').innerHTML =
-        '<div class="stat"><div class="label">注册用户</div><div class="value red">' + d.totalUsers + '</div></div>' +
-        '<div class="stat"><div class="label">当前在线</div><div class="value">' + d.onlineUsers + '</div></div>' +
-        '<div class="stat"><div class="label">我的经验</div><div class="value">' + me.xp + '</div></div>';
-      await loadXPLog();
-      await loadDevices();
-      paintCheckin(me);
+      async function loadAll() {
+        document.getElementById('stats').innerHTML = skeletonHTML('stats', 3);
+        document.getElementById('myLevelBar').innerHTML = '<div class="skeleton sk-line" style="width:100%;height:7px;margin:0"></div>';
+        document.getElementById('xpLog').innerHTML = skeletonHTML('list', 2);
+        document.getElementById('devices').innerHTML = skeletonHTML('list', 2);
+        document.getElementById('online').innerHTML = skeletonHTML('people', 5);
+        document.getElementById('recent').innerHTML = skeletonHTML('list', 2);
+        document.getElementById('notices').innerHTML = skeletonHTML('list', 2);
+        const d = await api('/api/dashboard');
+        document.getElementById('stats').innerHTML =
+          '<div class="stat"><div class="label">注册用户</div><div class="value red">' + d.totalUsers + '</div></div>' +
+          '<div class="stat"><div class="label">当前在线</div><div class="value">' + d.onlineUsers + '</div></div>' +
+          '<div class="stat"><div class="label">我的经验</div><div class="value">' + me.xp + '</div></div>';
+        await loadXPLog();
+        await loadDevices();
+        paintCheckin(me);
+        const oc = document.getElementById('onlineCount');
+        oc.textContent = d.onlineUsers + ' 人';
+        oc.style.display = d.onlineUsers > 0 ? '' : 'none';
+        document.getElementById('online').innerHTML = d.onlineList.length
+          ? d.onlineList.map(u =>
+              '<a class="online-person" href="/profile?id=' + encodeURIComponent(u.id) + '">' +
+                avatarHTML(u) +
+                '<span class="t">' + escapeHtml(u.nickname) + '</span>' +
+                '<span class="dot"></span>' +
+              '</a>').join('')
+          : '<div class="empty">暂时没人在线</div>';
+        document.getElementById('recent').innerHTML = d.recentUsers.length
+          ? d.recentUsers.map(u => '<li class="row">' + avatarHTML(u) +
+              '<div><div class="t">' + escapeHtml(u.nickname) + '</div>' +
+              '<div class="b">@' + escapeHtml(u.handle || u.username) + '</div></div></li>').join('')
+          : '<li class="empty">暂无用户</li>';
+        document.getElementById('notices').innerHTML = d.notices.length
+          ? d.notices.map(n => '<li><div class="t">' + escapeHtml(n.title) +
+              '<span class="d">' + escapeHtml(n.createdAt.slice(0,10)) + '</span></div>' +
+              '<div class="b">' + escapeHtml(n.body) + '</div></li>').join('')
+          : '<li class="empty">暂无通知</li>';
+      }
+      // 加载失败时把骨架换成错误说明，保留重试入口
+      try { await loadAll(); } catch (e) {
+        Ginkgo.showError(document.getElementById('stats'), e.message, loadAll);
+        document.getElementById('myLevelBar').innerHTML = '';
+        document.getElementById('xpLog').innerHTML = '<li class="empty">—</li>';
+        document.getElementById('devices').innerHTML = '<li class="empty">—</li>';
+        document.getElementById('online').innerHTML = '';
+        document.getElementById('recent').innerHTML = '<li class="empty">—</li>';
+        document.getElementById('notices').innerHTML = '<li class="empty">—</li>';
+        return;
+      }
       document.getElementById('checkinBtn').onclick = async () => {
+        const btn = document.getElementById('checkinBtn');
+        Ginkgo.setBusy(btn, true);
         try {
           const r = await api('/api/checkin', { method: 'POST' });
-          if (r.already) { toast('今天已经签到过了'); return; }
-          me = await api('/api/me');
-          paintCheckin(me);
-          await loadXPLog();
-          toast('签到成功 +' + r.gain + ' XP');
+          if (!r.already) {
+            me = await api('/api/me');
+            paintCheckin(me);
+            await loadXPLog();
+            toast('签到成功 +' + r.gain + ' XP');
+          } else {
+            toast('今天已经签到过了');
+          }
         } catch (e) { toast(e.message); }
+        Ginkgo.setBusy(btn, false);
+        if (me) paintCheckin(me); // 恢复按钮文案与「今天已签到」的禁用态
       };
-      document.getElementById('onlineCount').textContent = d.onlineUsers + ' 人';
-      document.getElementById('online').innerHTML = d.onlineList.length
-        ? d.onlineList.map(u =>
-            '<a class="online-person" href="/profile?id=' + encodeURIComponent(u.id) + '">' +
-              avatarHTML(u) +
-              '<span class="t">' + escapeHtml(u.nickname) + '</span>' +
-              '<span class="dot"></span>' +
-            '</a>').join('')
-        : '<div class="empty">暂时没人在线</div>';
-      document.getElementById('recent').innerHTML = d.recentUsers.length
-        ? d.recentUsers.map(u => '<li class="row">' + avatarHTML(u) +
-            '<div><div class="t">' + escapeHtml(u.nickname) + '</div>' +
-            '<div class="b">@' + escapeHtml(u.handle || u.username) + '</div></div></li>').join('')
-        : '<li class="empty">暂无用户</li>';
-      document.getElementById('notices').innerHTML = d.notices.length
-        ? d.notices.map(n => '<li><div class="t">' + escapeHtml(n.title) +
-            '<span class="d">' + escapeHtml(n.createdAt.slice(0,10)) + '</span></div>' +
-            '<div class="b">' + escapeHtml(n.body) + '</div></li>').join('')
-        : '<li class="empty">暂无通知</li>';
     })().catch(e => Ginkgo.toast(e.message));
   </script>
 </body>
