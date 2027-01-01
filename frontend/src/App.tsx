@@ -12,6 +12,7 @@ const Register = lazy(() => import('@/pages/Register'))
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const Users = lazy(() => import('@/pages/Users'))
 const Profile = lazy(() => import('@/pages/Profile'))
+const Follows = lazy(() => import('@/pages/Follows'))
 const Settings = lazy(() => import('@/pages/Settings'))
 const Files = lazy(() => import('@/pages/Files'))
 const Notifications = lazy(() => import('@/pages/Notifications'))
@@ -34,6 +35,7 @@ export default function App() {
               <Route path="/dashboard" element={<RequireLogin><Dashboard /></RequireLogin>} />
               <Route path="/users" element={<RequireLogin><Users /></RequireLogin>} />
               <Route path="/profile" element={<RequireLogin><Profile /></RequireLogin>} />
+              <Route path="/follows" element={<RequireLogin><Follows /></RequireLogin>} />
               <Route path="/settings" element={<RequireLogin><Settings /></RequireLogin>} />
               <Route path="/files" element={<RequireLogin><Files /></RequireLogin>} />
               <Route path="/notifications" element={<RequireLogin><Notifications /></RequireLogin>} />

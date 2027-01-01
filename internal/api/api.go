@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"ginkgo/internal/auth"
@@ -70,7 +71,6 @@ func (a *API) cookie(name, value string, maxAge int, expires time.Time) *http.Co
 // 昵称/签名/头像本来就是公开展示的，只空掉只读身份字段
 func redact(u model.PublicUser) model.PublicUser {
 	u.RealName, u.StudentNo = "", ""
-	u.GradYear, u.ClassName, u.Campus = "", "", ""
 	return u
 }
 
@@ -103,6 +103,10 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/admin/change-requests", a.handleAdminRequests)
 	mux.HandleFunc("/api/admin/change-requests/review", a.handleReviewRequest)
 	mux.HandleFunc("/api/users", a.handleUsers)
+	mux.HandleFunc("/api/directory", a.handleDirectory)
+	mux.HandleFunc("/api/follow", a.handleFollow)
+	mux.HandleFunc("/api/follows", a.handleFollows)
+	mux.HandleFunc("/api/visits", a.handleVisits)
 	mux.HandleFunc("/api/facets", a.handleFacets)
 	mux.HandleFunc("/api/dashboard", a.handleDashboard)
 	mux.HandleFunc("/api/notices", a.handleNotices)
@@ -344,7 +348,11 @@ func (a *API) handleXPLog(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
-	ok(w, a.store.XPLogs(u.ID, 30))
+	target := u.ID
+	if vid := strings.TrimSpace(r.URL.Query().Get("id")); vid != "" {
+		target = vid
+	}
+	ok(w, a.store.XPLogs(target, 30))
 }
 
 // 登录设备管理：GET 会话列表，DELETE 踢掉指定设备（不能踢当前登录）。
@@ -807,6 +815,7 @@ func (a *API) handleUsers(w http.ResponseWriter, r *http.Request) {
 	class := strings.TrimSpace(r.URL.Query().Get("class"))
 	campus := strings.TrimSpace(r.URL.Query().Get("campus"))
 	onlineOnly := r.URL.Query().Get("online") == "1"
+	sortBy := strings.TrimSpace(r.URL.Query().Get("sort"))
 	if id != "" {
 		one := make([]model.PublicUser, 0, 1)
 		for _, u := range list {
@@ -838,6 +847,29 @@ func (a *API) handleUsers(w http.ResponseWriter, r *http.Request) {
 			filtered = append(filtered, u)
 		}
 		list = filtered
+	}
+	switch sortBy {
+	case "level":
+		sort.SliceStable(list, func(i, j int) bool {
+			if list[i].XP != list[j].XP {
+				return list[i].XP > list[j].XP
+			}
+			return list[i].CreatedAt < list[j].CreatedAt
+		})
+	case "active":
+		sort.SliceStable(list, func(i, j int) bool {
+			if list[i].LastSeen != list[j].LastSeen {
+				return list[i].LastSeen > list[j].LastSeen
+			}
+			return list[i].CreatedAt < list[j].CreatedAt
+		})
+	default: // latest：最新加入优先
+		sort.SliceStable(list, func(i, j int) bool {
+			if list[i].CreatedAt != list[j].CreatedAt {
+				return list[i].CreatedAt > list[j].CreatedAt
+			}
+			return list[i].Username < list[j].Username
+		})
 	}
 	total := len(list)
 	page, size := 1, 12
@@ -901,23 +933,213 @@ func (a *API) handleFacets(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// matchUser 让搜索框能按昵称 / 用户名 / handle / 签名匹配；
-// 学号和真实姓名仅管理员可搜，避免用它枚举别人身份。
-func matchUser(u model.PublicUser, q string, admin bool) bool {
-	q = strings.ToLower(q)
-	for _, s := range []string{u.Nickname, u.Username, u.Handle, u.Signature} {
-		if strings.Contains(strings.ToLower(s), q) {
-			return true
+// queryTokens 把查询切成匹配词：空白/标点分词；中文连续串再补二元组，
+// 这样「物理竞赛」能命中签名里的「物理竞赛摸鱼中」，「物理 竞赛」也能命中分别出现的两句。
+func queryTokens(q string) []string {
+	parts := strings.FieldsFunc(strings.ToLower(q), func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsPunct(r) || unicode.IsSymbol(r)
+	})
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		runes := []rune(p)
+		if len(runes) < 2 {
+			if len(runes) == 1 {
+				out = append(out, p)
+			}
+			continue
 		}
-	}
-	if admin {
-		for _, s := range []string{u.StudentNo, u.RealName} {
-			if strings.Contains(strings.ToLower(s), q) {
-				return true
+		cjk := false
+		for _, r := range runes {
+			if unicode.Is(unicode.Han, r) {
+				cjk = true
+				break
 			}
 		}
+		if cjk {
+			for i := 0; i+1 < len(runes); i++ {
+				out = append(out, string(runes[i:i+2]))
+			}
+		} else {
+			out = append(out, p)
+		}
 	}
-	return false
+	return out
+}
+
+// matchUser 让搜索框按昵称 / 用户名 / handle / 签名 / 届别班级分词匹配；
+// 学号和真实姓名仅管理员可搜，避免用它枚举别人身份。
+func matchUser(u model.PublicUser, q string, admin bool) bool {
+	tokens := queryTokens(q)
+	if len(tokens) == 0 {
+		return true
+	}
+	fields := []string{u.Nickname, u.Username, u.Handle, u.Signature, u.GradYear, u.ClassName, u.Campus}
+	if admin {
+		fields = append(fields, u.StudentNo, u.RealName)
+	}
+	lower := make([]string, len(fields))
+	for i, f := range fields {
+		lower[i] = strings.ToLower(f)
+	}
+	for _, tok := range tokens {
+		hit := false
+		for _, f := range lower {
+			if strings.Contains(f, tok) {
+				hit = true
+				break
+			}
+		}
+		if !hit {
+			return false
+		}
+	}
+	return true
+}
+
+// handleDirectory 返回全量公开用户的最小索引，供前端做本地分词搜索与高亮。
+func (a *API) handleDirectory(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		fail(w, http.StatusMethodNotAllowed, "仅支持 GET")
+		return
+	}
+	me := a.requireAuth(w, r)
+	if me == nil {
+		return
+	}
+	ok(w, map[string]interface{}{"list": visibleList(a.store.All(), me)})
+}
+
+// handleFollow 关注 / 取关（单向，不允许关注自己）。
+func (a *API) handleFollow(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		fail(w, http.StatusMethodNotAllowed, "仅支持 POST")
+		return
+	}
+	me := a.requireAuth(w, r)
+	if me == nil {
+		return
+	}
+	var req struct {
+		ID     string `json:"id"`
+		Action string `json:"action"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		fail(w, http.StatusBadRequest, "请求格式有误")
+		return
+	}
+	req.ID = strings.TrimSpace(req.ID)
+	if req.ID == "" || req.ID == me.ID {
+		fail(w, http.StatusBadRequest, "不能关注自己")
+		return
+	}
+	if a.store.ByID(req.ID) == nil {
+		fail(w, http.StatusNotFound, "用户不存在")
+		return
+	}
+	var err error
+	switch req.Action {
+	case "follow":
+		err = a.store.Follow(me.ID, req.ID)
+	case "unfollow":
+		err = a.store.Unfollow(me.ID, req.ID)
+	default:
+		fail(w, http.StatusBadRequest, "未知操作")
+		return
+	}
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "操作失败")
+		return
+	}
+	following, followers, isFollowing, followsMe := a.store.FollowInfo(me.ID, req.ID)
+	ok(w, map[string]interface{}{
+		"isFollowing": isFollowing, "followsMe": followsMe,
+		"following": following, "followers": followers,
+	})
+}
+
+// handleFollows 查询关注关系与列表。
+func (a *API) handleFollows(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		fail(w, http.StatusMethodNotAllowed, "仅支持 GET")
+		return
+	}
+	me := a.requireAuth(w, r)
+	if me == nil {
+		return
+	}
+	id := strings.TrimSpace(r.URL.Query().Get("id"))
+	if id == "" {
+		id = me.ID
+	}
+	target := a.store.ByID(id)
+	if target == nil {
+		fail(w, http.StatusNotFound, "用户不存在")
+		return
+	}
+	following, followers, isFollowing, followsMe := a.store.FollowInfo(me.ID, id)
+	kind := r.URL.Query().Get("list")
+	list := []model.PublicUser{}
+	if kind == "following" || kind == "followers" {
+		byID := map[string]model.PublicUser{}
+		for _, u := range a.store.All() {
+			byID[u.ID] = u
+		}
+		for _, uid := range a.store.FollowIDs(id, kind) {
+			if u, exists := byID[uid]; exists {
+				list = append(list, u)
+			}
+		}
+		list = visibleList(list, me)
+	}
+	ok(w, map[string]interface{}{
+		"following": following, "followers": followers,
+		"isFollowing": isFollowing, "followsMe": followsMe,
+		"list": list,
+	})
+}
+
+// handleVisits 最近访客：GET 仅本人可读；POST 记录一次对他人空间的访问。
+func (a *API) handleVisits(w http.ResponseWriter, r *http.Request) {
+	me := a.requireAuth(w, r)
+	if me == nil {
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		byID := map[string]model.PublicUser{}
+		for _, u := range a.store.All() {
+			byID[u.ID] = u
+		}
+		type visitItem struct {
+			User model.PublicUser `json:"user"`
+			At   string           `json:"at"`
+		}
+		items := []visitItem{}
+		for _, v := range a.store.VisitsFor(me.ID) {
+			if u, exists := byID[v.Visitor]; exists {
+				items = append(items, visitItem{User: u, At: v.At})
+			}
+		}
+		if items == nil {
+			items = []visitItem{}
+		}
+		ok(w, map[string]interface{}{"list": items})
+	case http.MethodPost:
+		var req struct {
+			Owner string `json:"owner"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			fail(w, http.StatusBadRequest, "请求格式有误")
+			return
+		}
+		if err := a.store.AddVisit(strings.TrimSpace(req.Owner), me.ID); err != nil {
+			fail(w, http.StatusBadRequest, "记录失败")
+			return
+		}
+		ok(w, map[string]interface{}{"ok": true})
+	default:
+		fail(w, http.StatusMethodNotAllowed, "仅支持 GET/POST")
+	}
 }
 
 func (a *API) handleDashboard(w http.ResponseWriter, r *http.Request) {

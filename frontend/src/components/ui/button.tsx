@@ -10,6 +10,7 @@ const buttonVariants = cva(
       variant: {
         outline: 'border border-border bg-card text-foreground hover:bg-secondary hover:border-line-strong',
         primary: 'border border-primary bg-primary text-primary-foreground shadow-sm hover:bg-red-dark hover:border-red-dark',
+        ink: 'border border-foreground bg-foreground text-background hover:opacity-90',
         destructive: 'border border-red-line bg-red-soft text-primary hover:bg-red-hover',
         ghost: 'text-muted-foreground hover:bg-secondary hover:text-foreground',
         link: 'text-primary hover:underline underline-offset-4',

@@ -63,6 +63,15 @@ export default function Ticket() {
   const [newCategory, setNewCategory] = useState('feedback')
   const [newContent, setNewContent] = useState('')
   const [creating, setCreating] = useState(false)
+  // 从个人空间「举报该用户」跳来时预填分类与内容
+  useEffect(() => {
+    const c = params.get('category'), body = params.get('content')
+    if (c || body) {
+      if (c) setNewCategory(c)
+      if (body) setNewContent(body)
+      setNewOpen(true)
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // 详情
   const [detail, setDetail] = useState<Ticket | null>(null)
   const [reply, setReply] = useState('')

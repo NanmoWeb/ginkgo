@@ -124,6 +124,7 @@ func (u *User) Public() PublicUser {
 		CheckInDate: u.CheckInDate,
 		Streak:      u.Streak,
 		Online:      u.Online(),
+		LastSeen:    u.LastSeen,
 		CreatedAt:   u.CreatedAt,
 	}
 }
@@ -152,7 +153,24 @@ type PublicUser struct {
 	CheckInDate string `json:"checkInDate"`
 	Streak      int    `json:"streak"`
 	Online      bool   `json:"online"`
+	LastSeen    string `json:"lastSeen"`
+	Followers   int    `json:"followers"`
+	Following   int    `json:"following"`
 	CreatedAt   string `json:"createdAt"`
+}
+
+// Follow 是一条单向关注关系，from 关注 to。
+type Follow struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+	At   string `json:"at"`
+}
+
+// Visit 是一条个人空间访问记录，owner 被 visitor 访问过。
+type Visit struct {
+	Owner   string `json:"owner"`
+	Visitor string `json:"visitor"`
+	At      string `json:"at"`
 }
 
 // ChangeRequest 是用户对只读字段的修改申请。

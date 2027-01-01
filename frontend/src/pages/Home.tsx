@@ -72,9 +72,10 @@ export default function Home() {
   return (
     <>
       {intro && (
-        <div
-          className={`fixed inset-0 z-[100] grid place-items-center bg-card transition-opacity duration-600 ${closing ? 'pointer-events-none opacity-0' : ''}`}
-          aria-hidden="true"
+        <button
+          type="button"
+          aria-label="跳过开场"
+          className={`fixed inset-0 z-[100] grid place-items-center border-0 bg-card text-left transition-opacity duration-600 ${closing ? 'pointer-events-none opacity-0' : ''}`}
           onClick={finishIntro}
         >
           <div className={`text-center transition-all duration-300 ${closing ? 'scale-[1.04] opacity-0' : ''}`}>
@@ -89,7 +90,7 @@ export default function Home() {
             <div className="text-[13px] tracking-[.35em] text-muted-foreground">Ginkgo</div>
             <div className="mt-3.5 text-[11px] tracking-[.12em] text-faint">轻点任意处跳过</div>
           </div>
-        </div>
+        </button>
       )}
 
       <Container>

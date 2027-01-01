@@ -31,6 +31,8 @@ type Store struct {
 	requests      []model.ChangeRequest
 	xpLogs        []model.XPLog
 	tickets       []model.Ticket
+	follows       []model.Follow
+	visits        []model.Visit
 	lastTouchSave time.Time // 上次因心跳落盘的时间，用来给高频心跳节流
 }
 
@@ -74,6 +76,8 @@ func (s *Store) userNoticesFile() string { return filepath.Join(s.dataDir, "user
 func (s *Store) requestsFile() string    { return filepath.Join(s.dataDir, "requests.json") }
 func (s *Store) xpLogsFile() string      { return filepath.Join(s.dataDir, "xp_logs.json") }
 func (s *Store) ticketsFile() string     { return filepath.Join(s.dataDir, "tickets.json") }
+func (s *Store) followsFile() string     { return filepath.Join(s.dataDir, "follows.json") }
+func (s *Store) visitsFile() string      { return filepath.Join(s.dataDir, "visits.json") }
 
 func (s *Store) load() error {
 	s.users = make(map[string]*model.User)
@@ -113,6 +117,18 @@ func (s *Store) load() error {
 	s.tickets = []model.Ticket{}
 	if b, err := os.ReadFile(s.ticketsFile()); err == nil && len(b) > 0 {
 		if err := json.Unmarshal(b, &s.tickets); err != nil {
+			return err
+		}
+	}
+	s.follows = []model.Follow{}
+	if b, err := os.ReadFile(s.followsFile()); err == nil && len(b) > 0 {
+		if err := json.Unmarshal(b, &s.follows); err != nil {
+			return err
+		}
+	}
+	s.visits = []model.Visit{}
+	if b, err := os.ReadFile(s.visitsFile()); err == nil && len(b) > 0 {
+		if err := json.Unmarshal(b, &s.visits); err != nil {
 			return err
 		}
 	}
@@ -159,6 +175,14 @@ func (s *Store) saveXPLogs() error {
 
 func (s *Store) saveTickets() error {
 	return writeJSON(s.ticketsFile(), s.tickets)
+}
+
+func (s *Store) saveFollows() error {
+	return writeJSON(s.followsFile(), s.follows)
+}
+
+func (s *Store) saveVisits() error {
+	return writeJSON(s.visitsFile(), s.visits)
 }
 
 func (s *Store) seed() error {
@@ -266,9 +290,17 @@ func (s *Store) All() []model.PublicUser {
 		}
 		return list[i].Username < list[j].Username
 	})
+	followers, following := map[string]int{}, map[string]int{}
+	for _, f := range s.follows {
+		following[f.From]++
+		followers[f.To]++
+	}
 	out := make([]model.PublicUser, 0, len(list))
 	for _, u := range list {
-		out = append(out, u.Public())
+		pu := u.Public()
+		pu.Followers = followers[u.ID]
+		pu.Following = following[u.ID]
+		out = append(out, pu)
 	}
 	return out
 }
@@ -996,4 +1028,122 @@ func (s *Store) FilterTickets(userID, status, category, q string, page, size int
 		end = total
 	}
 	return out[start:end], total
+}
+
+// Follow 建立一条单向关注关系，重复关注幂等，不允许关注自己。
+func (s *Store) Follow(from, to string) error {
+	if from == to {
+		return errors.New("不能关注自己")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.users[from] == nil || s.users[to] == nil {
+		return os.ErrNotExist
+	}
+	for _, f := range s.follows {
+		if f.From == from && f.To == to {
+			return nil
+		}
+	}
+	s.follows = append(s.follows, model.Follow{
+		From: from, To: to, At: time.Now().Format(time.RFC3339),
+	})
+	return s.saveFollows()
+}
+
+// Unfollow 取消关注，未关注过时幂等。
+func (s *Store) Unfollow(from, to string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := s.follows[:0]
+	for _, f := range s.follows {
+		if !(f.From == from && f.To == to) {
+			out = append(out, f)
+		}
+	}
+	s.follows = out
+	return s.saveFollows()
+}
+
+// FollowInfo 返回两人的关注关系与各自计数。
+func (s *Store) FollowInfo(from, to string) (followingCount, followersCount int, isFollowing, followsMe bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, f := range s.follows {
+		if f.From == from {
+			followingCount++
+		}
+		if f.To == from {
+			followersCount++
+		}
+		if f.From == from && f.To == to {
+			isFollowing = true
+		}
+		if f.From == to && f.To == from {
+			followsMe = true
+		}
+	}
+	return
+}
+
+// FollowIDs 返回某人关注的人或关注他的人，按关注时间倒序。
+func (s *Store) FollowIDs(id, kind string) []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []string{}
+	for _, f := range s.follows {
+		if kind == "followers" && f.To == id {
+			out = append(out, f.From)
+		} else if kind == "following" && f.From == id {
+			out = append(out, f.To)
+		}
+	}
+	// 新关注的排前面
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
+}
+
+// AddVisit 记录一次空间访问：同一访客只保留最新一条，每人最多留 10 条最近访客，自己访问自己不记。
+func (s *Store) AddVisit(owner, visitor string) error {
+	if owner == visitor {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.users[owner] == nil || s.users[visitor] == nil {
+		return os.ErrNotExist
+	}
+	now := time.Now().Format(time.RFC3339)
+	kept := make([]model.Visit, 0, len(s.visits)+1)
+	kept = append(kept, model.Visit{Owner: owner, Visitor: visitor, At: now})
+	count := 0
+	for _, v := range s.visits {
+		if v.Owner != owner {
+			kept = append(kept, v)
+			continue
+		}
+		if v.Visitor == visitor || count >= 9 {
+			continue
+		}
+		kept = append(kept, v)
+		count++
+	}
+	s.visits = kept
+	return s.saveVisits()
+}
+
+// VisitsFor 返回某人空间的最近访客，按时间倒序。
+func (s *Store) VisitsFor(owner string) []model.Visit {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []model.Visit{}
+	for _, v := range s.visits {
+		if v.Owner == owner {
+			out = append(out, v)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].At > out[j].At })
+	return out
 }

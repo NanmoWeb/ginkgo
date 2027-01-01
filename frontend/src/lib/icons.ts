@@ -62,6 +62,20 @@ export const ICONS: Record<string, IconNode[]> = {
       ['path', { d: 'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19' }],
       ['path', { d: 'M14.12 14.12a3 3 0 1 1-4.24-4.24' }],
       ['line', { x1: '1', y1: '1', x2: '23', y2: '23' }]
+    ]    ,
+    search: [
+      ['circle', { cx: '11', cy: '11', r: '7' }],
+      ['path', { d: 'm20 20-3.5-3.5' }]
+    ],
+    plus: [['path', { d: 'M12 5v14M5 12h14' }]],
+    more: [
+      ['circle', { cx: '5', cy: '12', r: '1' }],
+      ['circle', { cx: '12', cy: '12', r: '1' }],
+      ['circle', { cx: '19', cy: '12', r: '1' }]
+    ],
+    upload: [
+      ['path', { d: 'M12 16V4m0 0-4 4m4-4 4 4' }],
+      ['path', { d: 'M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3' }]
     ]
 };
 export const ICON_NAMES = Object.keys(ICONS) as IconName[]

@@ -24,6 +24,12 @@ export interface Me {
   levelStart?: number
   levelTarget?: number
   isRep?: boolean
+  lastSeen?: string
+  followers?: number
+  following?: number
+  isFollowing?: boolean
+  followsMe?: boolean
+  createdAt?: string
 }
 
 interface AuthState {

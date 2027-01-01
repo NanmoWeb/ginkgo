@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人空间 v3 预览 · 南苑银杏</title>
+<style>
+:root {
+  --background:#f6f7f9; --foreground:#1f2430; --card:#fff; --secondary:#f5f6f8;
+  --muted-foreground:#666e7d; --primary:#c0272f; --border:#e7e9ee;
+  --red-soft:#fdf0f1; --red-line:#f4d3d6; --red-dark:#a31f27;
+  --ginkgo:#8f6a1e; --ginkgo-soft:#faf5e8; --ginkgo-line:#ecdfbd;
+  --faint:#9aa1af; --line-strong:#d8dbe2; --line-soft:#f0f1f5;
+  --green:#2fae62; --green-soft:#e4f6ec; --green-ink:#1a7f37;
+  --overlay:rgba(20,24,34,.42);
+  --ink-btn:#1f2430;
+}
+[data-theme="dark"] {
+  --background:#15181e; --foreground:#eceef2; --card:#1d2129; --secondary:#262b34;
+  --muted-foreground:#9aa3b2; --primary:#e05b63; --border:#2c323d;
+  --red-soft:#3a1f23; --red-line:#5c2b31; --red-dark:#ef7b82;
+  --ginkgo:#d9ad57; --ginkgo-soft:#332b1a; --ginkgo-line:#544527;
+  --faint:#6f7889; --line-strong:#3c4350; --line-soft:#252a33;
+  --green:#4bc986; --green-soft:#163326; --green-ink:#7ee0a9;
+  --overlay:rgba(0,0,0,.62);
+  --ink-btn:#e8ebf0;
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--background); color:var(--foreground);
+  font-family:-apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;
+  font-size:14px; line-height:1.6; }
+a { color:inherit; text-decoration:none; }
+button { font:inherit; cursor:pointer; border:none; background:none; color:inherit; }
+
+/* 控制条 */
+.pv-bar { position:sticky; top:0; z-index:60; display:flex; align-items:center; gap:8px;
+  padding:8px 16px; background:var(--card); border-bottom:1px solid var(--border); }
+.pv-bar .pv-name { font-size:11px; color:var(--faint); margin-right:auto; }
+.pv-opts button { padding:3px 10px; border-radius:999px; font-size:12px; color:var(--muted-foreground); }
+.pv-opts button.on { background:var(--secondary); color:var(--foreground); font-weight:600; }
+
+.topbar { height:56px; border-bottom:1px solid var(--border); background:var(--card); position:sticky; top:38px; z-index:50; }
+.topbar .bar { max-width:1000px; margin:0 auto; padding:0 24px; height:100%; display:flex; align-items:center; gap:26px; }
+.brand { display:flex; align-items:center; gap:10px; font-weight:700; }
+.brand img { height:26px; }
+.brand .nm { font-size:15px; letter-spacing:-.2px; }
+.topnav { display:flex; gap:4px; font-size:13.5px; color:var(--muted-foreground); flex:1; }
+.topnav a { padding:6px 11px; border-radius:8px; }
+.topnav a.on { color:var(--foreground); background:var(--secondary); font-weight:600; }
+.avatar-sm { width:30px; height:30px; border-radius:50%; background:var(--red-soft); color:var(--primary);
+  display:grid; place-items:center; font-size:12.5px; font-weight:600; border:1px solid var(--red-line); }
+
+.page { max-width:1000px; margin:0 auto; padding:20px 24px 60px; }
+.view { display:none; }
+.view.on { display:block; }
+
+/* ===== 个人空间 ===== */
+.cover { position:relative; height:132px; border-radius:14px 14px 0 0; overflow:hidden;
+  background:var(--secondary); }
+.cover .wm { position:absolute; right:44px; top:50%; height:106%; transform:translateY(-50%);
+  opacity:.07; filter:grayscale(1); pointer-events:none; user-select:none; }
+.cover .cov-hint { position:absolute; left:26px; top:16px; font-size:10.5px; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--faint); }
+.cover .cov-edit { position:absolute; right:14px; top:14px; display:inline-flex; align-items:center; gap:6px;
+  height:28px; padding:0 12px; border-radius:8px; font-size:12.5px;
+  background:var(--overlay); color:#fff; backdrop-filter:blur(3px); opacity:0; transition:opacity .15s; }
+.cover:hover .cov-edit { opacity:1; }
+.cover .cov-uploaded { position:absolute; inset:0; background-size:cover; background-position:center; }
+.cover .cov-uploaded + .cov-hint { display:none; }
+
+.head { position:relative; background:var(--card); border:1px solid var(--border); border-top:none;
+  border-radius:0 0 14px 14px; padding:0 24px 18px; }
+.ava-row { display:flex; align-items:flex-start; gap:16px; }
+.ava { position:relative; width:84px; height:84px; border-radius:18px; margin-top:-34px;
+  background:linear-gradient(135deg,#c0272f,#e0555d); color:#fff; display:grid; place-items:center;
+  font-size:26px; font-weight:600; border:3px solid var(--card); box-shadow:0 2px 10px rgba(16,24,40,.12); }
+.ava .dot { position:absolute; right:2px; bottom:2px; width:12px; height:12px; border-radius:50%;
+  background:var(--green); border:2.5px solid var(--card); }
+.idcol { flex:1; min-width:0; padding-top:8px; }
+.idcol h1 { margin:0; font-size:20px; font-weight:700; letter-spacing:-.3px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.handle { font-size:12.5px; color:var(--muted-foreground); margin-top:1px; }
+.meta { font-size:12.5px; color:var(--muted-foreground); margin-top:5px; }
+.sig { font-size:13.5px; margin-top:8px; max-width:560px; }
+.head-actions { display:flex; gap:8px; padding-top:8px; }
+
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  height:32px; padding:0 14px; border-radius:9px; font-size:13px; font-weight:500;
+  border:1px solid var(--border); background:var(--card); transition:background .15s; }
+.btn:hover { background:var(--secondary); }
+.btn.ink { background:var(--ink-btn); color:var(--background); border-color:var(--ink-btn); }
+.btn.ink:hover { opacity:.9; background:var(--ink-btn); }
+.btn.ghost { border-color:transparent; color:var(--muted-foreground); }
+.btn.sm { height:28px; padding:0 11px; font-size:12.5px; }
+
+.fol-row { display:flex; align-items:baseline; gap:14px; margin-top:12px; }
+.fol { font-size:13.5px; color:var(--muted-foreground); }
+.fol b { color:var(--foreground); font-size:15px; font-weight:700; }
+.fol:hover b { text-decoration:underline; text-underline-offset:3px; }
+.tag { display:inline-flex; align-items:center; height:19px; padding:0 8px; border-radius:999px; font-size:11px; }
+.tag.gold { color:var(--ginkgo); background:var(--ginkgo-soft); border:1px solid var(--ginkgo-line); }
+.tag.green { color:var(--green-ink); background:var(--green-soft); }
+
+.lv-row { display:flex; align-items:center; gap:12px; margin-top:12px; font-size:12.5px; color:var(--muted-foreground); }
+.lv-row .lv { font-weight:700; color:var(--foreground); font-size:13px; }
+.lv-bar { position:relative; flex:1; height:6px; border-radius:999px; background:var(--line-soft); overflow:hidden; }
+.lv-fill { display:block; height:100%; width:62%; border-radius:999px; background:var(--ginkgo); }
+.lv-num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+
+.tabs { display:flex; gap:20px; padding:14px 6px 0; border-bottom:1px solid var(--border); margin-top:14px; }
+.tabs button { padding:8px 2px 10px; font-size:13.5px; color:var(--muted-foreground);
+  border-bottom:2px solid transparent; margin-bottom:-1px; }
+.tabs button.on { color:var(--foreground); font-weight:600; border-bottom-color:var(--ink-btn); }
+
+.tab-body { padding:18px 6px 0; }
+.tabpane { display:none; }
+.tabpane.on { display:block; }
+
+.sec-head { display:flex; align-items:center; justify-content:space-between; margin:4px 0 10px; }
+.sec-head h3 { margin:0; font-size:14.5px; font-weight:600; }
+.sec-head .more { font-size:12.5px; color:var(--ginkgo); }
+.tl { border-top:1px solid var(--line-soft); }
+.tl .row { display:flex; align-items:baseline; gap:12px; padding:10px 2px; border-bottom:1px solid var(--line-soft); font-size:13.5px; }
+.tl .what { flex:1; min-width:0; }
+.tl .xp { color:var(--ginkgo); font-weight:600; font-variant-numeric:tabular-nums; }
+.tl .when { color:var(--faint); font-size:12px; font-variant-numeric:tabular-nums; }
+
+.visits { margin-top:22px; }
+.visits .vlist { display:flex; gap:18px; flex-wrap:wrap; padding:4px 2px 0; }
+.visits .vitem { display:flex; align-items:center; gap:8px; }
+.visits .va { width:26px; height:26px; border-radius:50%; background:var(--red-soft); color:var(--primary);
+  display:grid; place-items:center; font-size:11px; font-weight:600; border:1px solid var(--red-line); }
+.visits .vname { font-size:12.5px; }
+.visits .vwhen { font-size:11px; color:var(--faint); }
+
+.ach-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px; }
+.ach { border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--card); }
+.ach.locked { opacity:.55; }
+.ach .ic { width:30px; height:30px; border-radius:9px; display:grid; place-items:center; margin-bottom:9px;
+  background:var(--ginkgo-soft); color:var(--ginkgo); font-size:14px; }
+.ach.locked .ic { background:var(--secondary); color:var(--faint); }
+.ach .nm { font-size:13.5px; font-weight:600; }
+.ach .ds { font-size:12px; color:var(--muted-foreground); margin-top:2px; }
+.ach .st { font-size:11px; color:var(--ginkgo); margin-top:7px; }
+.ach.locked .st { color:var(--faint); }
+
+/* ===== 用户广场 ===== */
+.sq-stats { display:flex; align-items:baseline; gap:14px; margin:2px 2px 12px; font-size:13px; color:var(--muted-foreground); }
+.sq-stats b { color:var(--foreground); font-size:16px; font-weight:700; }
+.chip-row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+.chip { height:30px; padding:0 14px; border-radius:999px; font-size:13px; color:var(--muted-foreground);
+  border:1px solid var(--border); background:var(--card); display:inline-flex; align-items:center; gap:6px; }
+.chip.on { background:var(--ink-btn); color:var(--background); border-color:var(--ink-btn); font-weight:500; }
+/* 搜索框：广场主入口 */
+.sq-search { display:flex; align-items:center; gap:8px; height:42px; padding:0 12px;
+  border:1px solid var(--border); border-radius:10px; background:var(--card); margin-bottom:12px; }
+.sq-search:focus-within { border-color:var(--ink-btn); }
+.sq-search input { flex:1; border:0; outline:0; background:transparent; font:inherit;
+  font-size:13.5px; color:var(--foreground); min-width:0; }
+.sq-search input::placeholder { color:var(--faint); }
+.sq-search kbd { font-family:inherit; font-size:11px; color:var(--faint); border:1px solid var(--border);
+  border-radius:4px; padding:1px 5px; }
+.sq-tokens { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:-4px 0 12px;
+  font-size:12px; color:var(--faint); }
+.sq-tokens span { padding:1px 7px; border-radius:999px; background:var(--secondary);
+  color:var(--muted-foreground); border:1px solid var(--border); }
+.sq-tokens mark { background:var(--ginkgo-soft); color:var(--ginkgo); padding:0 2px; border-radius:3px; }
+.sq-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(288px,1fr)); gap:14px; }
+.ucard { border:1px solid var(--border); border-radius:14px; background:var(--card); padding:16px;
+  transition:border-color .15s, box-shadow .15s; }
+.ucard:hover { border-color:var(--line-strong); box-shadow:0 3px 10px rgba(16,24,40,.06); }
+.u-top { display:flex; gap:12px; }
+.u-ava { position:relative; width:56px; height:56px; border-radius:14px; flex-shrink:0;
+  background:linear-gradient(135deg,#c0272f,#e0555d); color:#fff; display:grid; place-items:center;
+  font-size:19px; font-weight:600; }
+.u-ava .dot { position:absolute; right:-1px; bottom:-1px; width:11px; height:11px; border-radius:50%;
+  background:var(--green); border:2px solid var(--card); }
+.u-ava.g2 { background:linear-gradient(135deg,#8f6a1e,#c99a3f); }
+.u-ava.g3 { background:linear-gradient(135deg,#46506b,#6b7799); }
+.u-main { min-width:0; flex:1; }
+.u-name { font-size:15px; font-weight:600; display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+.u-handle { font-size:12px; color:var(--muted-foreground); margin-top:0; }
+.u-sig { font-size:12.5px; color:var(--muted-foreground); margin-top:6px; line-height:1.55;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.u-lv { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:11.5px; color:var(--muted-foreground); }
+.u-lv .lv { font-weight:700; color:var(--foreground); font-size:12px; }
+.u-lvbar { position:relative; width:74px; height:4px; border-radius:999px; background:var(--line-soft); overflow:hidden; }
+.u-lvfill { display:block; height:100%; border-radius:999px; background:var(--ginkgo); }
+.u-meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:9px; font-size:11.5px; color:var(--muted-foreground); }
+.u-meta .sep { color:var(--line-strong); }
+.rel { color:var(--green-ink); background:var(--green-soft); border-radius:999px; padding:1px 7px; font-size:11px; }
+.rel2 { color:var(--muted-foreground); background:transparent; border:1px solid var(--line-strong); border-radius:999px; padding:0 6px; font-size:11px; }
+.u-foot { display:flex; align-items:center; justify-content:space-between; margin-top:11px;
+  padding-top:10px; border-top:1px solid var(--line-soft); font-size:11.5px; color:var(--faint); }
+.u-foot .act { font-size:11.5px; color:var(--muted-foreground); }
+
+/* ===== 弹层：关注列表页预览 ===== */
+.modal-mask { position:fixed; inset:0; z-index:80; background:var(--overlay);
+  display:none; align-items:center; justify-content:center; padding:20px; }
+.modal-mask.on { display:flex; }
+.modal { width:100%; max-width:480px; max-height:min(84vh,640px); display:flex; flex-direction:column;
+  background:var(--card); border:1px solid var(--border); border-radius:14px;
+  box-shadow:0 20px 50px rgba(16,24,40,.18); overflow:hidden; }
+.m-head { display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:14px 18px; border-bottom:1px solid var(--border); }
+.m-head h3 { margin:0; font-size:15px; font-weight:600; }
+.m-x { width:30px; height:30px; border-radius:8px; display:grid; place-items:center; color:var(--muted-foreground); font-size:15px; }
+.m-x:hover { background:var(--secondary); }
+.m-tabs { display:flex; gap:2px; padding:10px 18px 0; }
+.m-tabs button { padding:7px 12px; border-radius:8px; font-size:13px; color:var(--muted-foreground); }
+.m-tabs button.on { background:var(--secondary); color:var(--foreground); font-weight:600; }
+.m-list { overflow-y:auto; padding:8px 10px 14px; }
+.m-item { display:flex; align-items:center; gap:11px; padding:9px 10px; border-radius:10px; }
+.m-item:hover { background:var(--secondary); }
+.m-ava { width:36px; height:36px; border-radius:10px; background:linear-gradient(135deg,#c0272f,#e0555d);
+  color:#fff; display:grid; place-items:center; font-size:13.5px; font-weight:600; flex-shrink:0; }
+.m-ava.g2 { background:linear-gradient(135deg,#8f6a1e,#c99a3f); }
+.m-ava.g3 { background:linear-gradient(135deg,#46506b,#6b7799); }
+.m-name { flex:1; min-width:0; }
+.m-name .n { font-size:13.5px; font-weight:600; display:flex; align-items:center; gap:6px; }
+.m-name .h { font-size:11.5px; color:var(--muted-foreground); }
+.m-item .btn.sm { flex-shrink:0; }
+.m-foot { padding:10px 18px; border-top:1px solid var(--border); text-align:center; }
+.m-foot a { font-size:12.5px; color:var(--ginkgo); }
+
+@media (max-width:600px) {
+  .topbar .bar { padding:0 14px; }
+  .topnav { display:none; }
+  .page { padding:14px 12px 60px; }
+  .head { padding:0 16px 14px; }
+  .cover .wm { right:16px; }
+  .sq-grid { grid-template-columns:1fr; }
+  .ava { width:72px; height:72px; margin-top:-28px; border-radius:15px; font-size:22px; }
+  .head-actions { flex-wrap:wrap; }
+}
+</style>
+</head>
+<body>
+<div class="pv-bar">
+  <span class="pv-name">预览 · 个人空间 v3 + 用户广场 v2（假数据）</span>
+  <span class="pv-opts">
+    <button id="pvGuest" class="on" onclick="setView('guest')">访客</button>
+    <button id="pvSelf" onclick="setView('self')">本人</button>
+    <button onclick="setPage('square')">用户广场</button>
+    <button onclick="setTheme()">深浅色</button>
+  </span>
+</div>
+
+<header class="topbar"><div class="bar">
+  <span class="brand"><img alt="校徽" src="CREST_SRC"><span class="nm">南苑银杏</span></span>
+  <nav class="topnav">
+    <a href="#" onclick="return false">首页</a>
+    <a href="#" onclick="setPage('square');return false">用户广场</a>
+    <a href="#" onclick="return false">工单</a>
+    <a class="on" href="#" onclick="setPage('profile');return false">个人空间</a>
+  </nav>
+  <span class="avatar-sm">知</span>
+</div></header>
+
+<main class="page">
+
+<!-- ===================== 个人空间 ===================== -->
+<section id="viewProfile" class="view on">
+  <div class="cover" id="cover">
+    <div class="cov-uploaded" id="covImg" style="display:none"></div>
+    <img class="wm" alt="" src="CREST_SRC">
+    <span class="cov-hint">Ginkgo · Profile</span>
+    <button class="cov-edit only-self" onclick="toggleCover()">更换封面</button>
+  </div>
+
+  <div class="head">
+    <div class="ava-row">
+      <div class="ava">林<span class="dot" title="在线"></span></div>
+      <div class="idcol">
+        <h1>林知微
+          <span class="tag gold only-logged">试点负责人</span>
+        </h1>
+        <div class="handle">@linzhiwei</div>
+        <div class="meta">2029 届 · 7 班 · 总校 · 2025 年 9 月加入</div>
+        <p class="sig" style="margin:8px 0 0">物理竞赛摸鱼中，偶尔写点东西。南苑银杏的老用户了。</p>
+        <div class="fol-row">
+          <button class="fol" onclick="openFollow('following')"><b>12</b> 关注</button>
+          <button class="fol" onclick="openFollow('followers')"><b>8</b> 粉丝</button>
+          <span class="tag green only-guest">互关</span>
+        </div>
+      </div>
+      <div class="head-actions">
+        <button class="btn ink only-guest" onclick="demoFollow()">关注</button>
+        <button class="btn only-self" onclick="location.hash=''">编辑资料</button>
+        <button class="btn ghost only-guest" title="更多">···</button>
+        <button class="btn ghost only-self" title="更多">···</button>
+      </div>
+    </div>
+    <div class="lv-row">
+      <span class="lv">Lv.7</span>
+      <span class="lv-bar"><i class="lv-fill"></i></span>
+      <span class="lv-num">1348 / 1500 XP</span>
+      <span class="lv-num" style="color:var(--faint)">距 Lv.8 还差 152</span>
+    </div>
+    <nav class="tabs">
+      <button id="tab-overview" class="on" onclick="setTab('overview')">概览</button>
+      <button id="tab-timeline" onclick="setTab('timeline')">成长记录</button>
+      <button id="tab-achievements" onclick="setTab('achievements')">成就</button>
+    </nav>
+
+    <div class="tab-body">
+      <!-- 概览 -->
+      <div class="tabpane on" id="pane-overview">
+        <div class="sec-head">
+          <h3>最近成长</h3>
+          <a class="more" href="#" onclick="setTab('timeline');return false">查看全部</a>
+        </div>
+        <div class="tl">
+          <div class="row"><span class="what">每日签到</span><span class="xp">+5 XP</span><span class="when">12-28</span></div>
+          <div class="row"><span class="what">工单收到回复</span><span class="xp">+10 XP</span><span class="when">12-26</span></div>
+          <div class="row"><span class="what">等级提升至 Lv.7</span><span class="xp">+50 XP</span><span class="when">12-22</span></div>
+        </div>
+        <div class="visits only-self">
+          <div class="sec-head"><h3>最近访客</h3><span style="font-size:11.5px;color:var(--faint)">仅你可见</span></div>
+          <div class="vlist">
+            <span class="vitem"><span class="va">苏</span><span class="vname">苏晚晴</span><span class="vwhen">26 分钟前</span></span>
+            <span class="vitem"><span class="va">陈</span><span class="vname">陈屿</span><span class="vwhen">2 小时前</span></span>
+            <span class="vitem"><span class="va">周</span><span class="vname">周未然</span><span class="vwhen">昨天</span></span>
+            <span class="vitem"><span class="va">吴</span><span class="vname">吴迟</span><span class="vwhen">昨天</span></span>
+            <span class="vitem" style="font-size:12px;color:var(--ginkgo)">共 17 人 ›</span>
+          </div>
+        </div>
+      </div>
+      <!-- 成长记录 -->
+      <div class="tabpane" id="pane-timeline">
+        <div class="tl">
+          <div class="row"><span class="what">每日签到</span><span class="xp">+5 XP</span><span class="when">12-28</span></div>
+          <div class="row"><span class="what">工单收到回复</span><span class="xp">+10 XP</span><span class="when">12-26</span></div>
+          <div class="row"><span class="what">每日签到</span><span class="xp">+5 XP</span><span class="when">12-25</span></div>
+          <div class="row"><span class="what">资料完善：填写签名</span><span class="xp">+15 XP</span><span class="when">12-23</span></div>
+          <div class="row"><span class="what">等级提升至 Lv.7</span><span class="xp">+50 XP</span><span class="when">12-22</span></div>
+          <div class="row"><span class="what">每日签到</span><span class="xp">+5 XP</span><span class="when">12-21</span></div>
+          <div class="row"><span class="what">每日签到</span><span class="xp">+5 XP</span><span class="when">12-20</span></div>
+          <div class="row"><span class="what">工单提交</span><span class="xp">+10 XP</span><span class="when">12-18</span></div>
+        </div>
+      </div>
+      <!-- 成就 -->
+      <div class="tabpane" id="pane-achievements">
+        <div class="ach-grid">
+          <div class="ach"><div class="ic">签</div><div class="nm">连续签到 7 天</div><div class="ds">坚持一周，银杏常青</div><div class="st">已达成 · 12-14</div></div>
+          <div class="ach"><div class="ic">档</div><div class="nm">资料完善</div><div class="ds">签名、头像、届别班级都已填写</div><div class="st">已达成 · 12-23</div></div>
+          <div class="ach"><div class="ic">七</div><div class="nm">入驻 90 天</div><div class="ds">注册满三个月的老朋友</div><div class="st">已达成 · 12-05</div></div>
+          <div class="ach locked"><div class="ic">签</div><div class="nm">连续签到 30 天</div><div class="ds">一整个月的坚持</div><div class="st">还差 14 天</div></div>
+          <div class="ach locked"><div class="ic">十</div><div class="nm">等级 Lv.10</div><div class="ds">站内资深成员</div><div class="st">还差 652 XP</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 用户广场 ===================== -->
+<section id="viewSquare" class="view">
+  <div class="sq-stats">
+    <span><b>128</b> 位成员</span>
+    <span><b style="color:var(--green-ink)">6</b> 人在线</span>
+    <span style="color:var(--faint)">按最新加入排序</span>
+  </div>
+  <div class="sq-search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color:var(--faint);flex-shrink:0"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="sqInput" placeholder="搜昵称、@handle、签名、班级，支持空格分词" oninput="demoSearch(this.value)" />
+    <kbd>/</kbd>
+  </div>
+  <div class="sq-tokens" id="sqTokens" style="display:none"><span>分词匹配</span><span id="sqTokList"></span> · <b id="sqCount" style="font-weight:500"></b></div>
+  <div class="chip-row">
+    <button class="chip on" onclick="demoChip(this)">全部</button>
+    <button class="chip" onclick="demoChip(this)">在线</button>
+    <button class="chip" onclick="demoChip(this)">同届</button>
+    <button class="chip" onclick="demoChip(this)">同班</button>
+    <button class="chip" onclick="demoChip(this)">总校</button>
+    <button class="chip" style="margin-left:auto">最新加入 ▾</button>
+  </div>
+  <div class="sq-grid">
+
+    <a class="ucard" href="#" onclick="setPage('profile');return false">
+      <div class="u-top">
+        <div class="u-ava"><span>林</span><span class="dot"></span></div>
+        <div class="u-main">
+          <div class="u-name">林知微 <span class="tag gold">试点负责人</span></div>
+          <div class="u-handle">@linzhiwei</div>
+          <div class="u-sig">物理竞赛摸鱼中，偶尔写点东西。南苑银杏的老用户了。</div>
+        </div>
+      </div>
+      <div class="u-lv"><span class="lv">Lv.7</span><span class="u-lvbar"><i class="u-lvfill" style="width:90%"></i></span><span>1348 XP</span></div>
+      <div class="u-meta">2029 届<span class="sep">·</span>7 班<span class="sep">·</span>总校<span class="sep">·</span><span class="rel">同班</span></div>
+      <div class="u-foot"><span>12 关注 · 8 粉丝</span><span class="act" style="color:var(--green-ink)">5 分钟前活跃</span></div>
+    </a>
+
+    <a class="ucard" href="#" onclick="return false">
+      <div class="u-top">
+        <div class="u-ava g2"><span>苏</span><span class="dot"></span></div>
+        <div class="u-main">
+          <div class="u-name">苏晚晴</div>
+          <div class="u-handle">@suwanqing</div>
+          <div class="u-sig">文学社打杂，正在读《城南旧事》。欢迎交流阅读笔记。</div>
+        </div>
+      </div>
+      <div class="u-lv"><span class="lv">Lv.5</span><span class="u-lvbar"><i class="u-lvfill" style="width:55%"></i></span><span>860 XP</span></div>
+      <div class="u-meta">2029 届<span class="sep">·</span>7 班<span class="sep">·</span>总校<span class="sep">·</span><span class="rel">同班</span></div>
+      <div class="u-foot"><span>3 关注 · 9 粉丝</span><span class="act" style="color:var(--green-ink)">刚刚活跃</span></div>
+    </a>
+
+    <a class="ucard" href="#" onclick="return false">
+      <div class="u-top">
+        <div class="u-ava g3"><span>陈</span></div>
+        <div class="u-main">
+          <div class="u-name">陈屿</div>
+          <div class="u-handle">@chenyu</div>
+          <div class="u-sig">信息组竞赛生。写 Go 和一点点前端，欢迎来提工单闲聊。</div>
+        </div>
+      </div>
+      <div class="u-lv"><span class="lv">Lv.9</span><span class="u-lvbar"><i class="u-lvfill" style="width:74%"></i></span><span>1710 XP</span></div>
+      <div class="u-meta">2028 届<span class="sep">·</span>3 班<span class="sep">·</span>总校<span class="sep">·</span><span class="rel2">同届</span></div>
+      <div class="u-foot"><span>21 关注 · 15 粉丝</span><span class="act">2 小时前活跃</span></div>
+    </a>
+
+    <a class="ucard" href="#" onclick="return false">
+      <div class="u-top">
+        <div class="u-ava g2"><span>周</span></div>
+        <div class="u-main">
+          <div class="u-name">周未然</div>
+          <div class="u-handle">@zhouweiran</div>
+          <div class="u-sig">广播站成员，校史馆讲解志愿者。</div>
+        </div>
+      </div>
+      <div class="u-lv"><span class="lv">Lv.4</span><span class="u-lvbar"><i class="u-lvfill" style="width:38%"></i></span><span>540 XP</span></div>
+      <div class="u-meta">2029 届<span class="sep">·</span>2 班<span class="sep">·</span>分校</div>
+      <div class="u-foot"><span>6 关注 · 4 粉丝</span><span class="act">昨天活跃</span></div>
+    </a>
+
+    <a class="ucard" href="#" onclick="return false">
+      <div class="u-top">
+        <div class="u-ava g3"><span>吴</span></div>
+        <div class="u-main">
+          <div class="u-name">吴迟 <span class="tag gold">管理员</span></div>
+          <div class="u-handle">@wuchi</div>
+        </div>
+      </div>
+      <div class="u-lv"><span class="lv">Lv.12</span><span class="u-lvbar"><i class="u-lvfill" style="width:96%"></i></span><span>2980 XP</span></div>
+      <div class="u-meta">2027 届<span class="sep">·</span>11 班<span class="sep">·</span>总校</div>
+      <div class="u-foot"><span>34 关注 · 41 粉丝</span><span class="act">3 天前活跃</span></div>
+    </a>
+
+    <a class="ucard" href="#" onclick="return false">
+      <div class="u-top">
+        <div class="u-ava"><span>外</span></div>
+        <div class="u-main">
+          <div class="u-name">顾北辰</div>
+          <div class="u-handle">@gubeichen</div>
+          <div class="u-sig">外校试点成员，复旦附中高二。</div>
+        </div>
+      </div>
+      <div class="u-lv"><span class="lv">Lv.2</span><span class="u-lvbar"><i class="u-lvfill" style="width:20%"></i></span><span>130 XP</span></div>
+      <div class="u-meta">外校试点<span class="sep">·</span>复旦附中</div>
+      <div class="u-foot"><span>1 关注 · 2 粉丝</span><span class="act" style="color:var(--ginkgo)">新成员 · 上周加入</span></div>
+    </a>
+
+  </div>
+  <div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-top:24px;font-size:13px;color:var(--muted-foreground)">
+    <button class="btn sm">上一页</button>
+    <span>第 1 / 11 页 · 共 128 人</span>
+    <button class="btn sm">下一页</button>
+  </div>
+</section>
+</main>
+
+<!-- 关注 / 粉丝列表弹层 -->
+<div class="modal-mask" id="followMask" onclick="if(event.target===this)closeFollow()">
+  <div class="modal">
+    <div class="m-head"><h3 id="fmTitle">关注 · 12</h3><button class="m-x" onclick="closeFollow()">✕</button></div>
+    <div class="m-tabs">
+      <button id="ft-following" class="on" onclick="setFollowTab('following')">关注 12</button>
+      <button id="ft-followers" onclick="setFollowTab('followers')">粉丝 8</button>
+    </div>
+    <div class="m-list">
+      <div class="m-item"><span class="m-ava">陈</span><div class="m-name"><div class="n">陈屿</div><div class="h">@chenyu</div></div><span class="tag green">互关</span><button class="btn sm ghost">已关注</button></div>
+      <div class="m-item"><span class="m-ava g2">苏</span><div class="m-name"><div class="n">苏晚晴</div><div class="h">@suwanqing</div></div><button class="btn sm">关注</button></div>
+      <div class="m-item"><span class="m-ava g3">吴</span><div class="m-name"><div class="n">吴迟</div><div class="h">@wuchi</div></div><span class="tag green">互关</span><button class="btn sm ghost">已关注</button></div>
+      <div class="m-item"><span class="m-ava g2">周</span><div class="m-name"><div class="n">周未然</div><div class="h">@zhouweiran</div></div><button class="btn sm">关注</button></div>
+      <div class="m-item"><span class="m-ava">顾</span><div class="m-name"><div class="n">顾北辰</div><div class="h">@gubeichen</div></div><button class="btn sm">关注</button></div>
+      <div class="m-item"><span class="m-ava">郑</span><div class="m-name"><div class="n">郑栖迟</div><div class="h">@zhengqichi</div></div><button class="btn sm">关注</button></div>
+    </div>
+    <div class="m-foot"><a href="#" onclick="return false">查看全部 12 人 ›</a></div>
+  </div>
+</div>
+
+<script>
+/* 校徽占位：直接引用相对路径（预览在仓库目录下打开） */
+document.querySelectorAll('img[src="CREST_SRC"]').forEach(img => img.src = '../web/assets/nanmo-crest.svg');
+
+function setTheme() {
+  const el = document.documentElement;
+  el.dataset.theme = el.dataset.theme === 'dark' ? '' : 'dark';
+  document.querySelector('#pvBar')?.removeAttribute('data-x');
+}
+function setPage(v) {
+  document.getElementById('viewProfile').classList.toggle('on', v === 'profile');
+  document.getElementById('viewSquare').classList.toggle('on', v === 'square');
+}
+function setView(v) {
+  document.body.classList.toggle('self', v === 'self');
+  document.getElementById('pvSelf').classList.toggle('on', v === 'self');
+  document.getElementById('pvGuest').classList.toggle('on', v !== 'self');
+  syncRole();
+}
+function syncRole() {
+  const self = document.body.classList.contains('self');
+  document.querySelectorAll('.only-self').forEach(e => e.style.display = self ? '' : 'none');
+  document.querySelectorAll('.only-guest').forEach(e => e.style.display = self ? 'none' : '');
+}
+function setTab(t) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('on'));
+  document.getElementById('tab-' + t)?.classList.add('on');
+  document.querySelectorAll('.tabpane').forEach(p => p.classList.remove('on'));
+  document.getElementById('pane-' + t)?.classList.add('on');
+}
+function openFollow(which) {
+  document.getElementById('followMask').classList.add('on');
+  setFollowTab(which);
+}
+function closeFollow() { document.getElementById('followMask').classList.remove('on'); }
+function setFollowTab(which) {
+  const f = document.getElementById('ft-following'), w = document.getElementById('ft-followers');
+  f.classList.toggle('on', which === 'following');
+  w.classList.toggle('on', which === 'followers');
+  document.getElementById('fmTitle').textContent = which === 'following' ? '关注 · 12' : '粉丝 · 8';
+}
+function demoChip(el) {
+  document.querySelectorAll('#viewSquare .chip').forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+}
+function demoSearch(v) {
+  const box = document.getElementById('sqTokens'), list = document.getElementById('sqTokList');
+  const q = v.trim();
+  if (!q) { box.style.display = 'none'; return; }
+  box.style.display = 'flex';
+  const terms = q.split(/\s+/).filter(Boolean);
+  list.innerHTML = terms.map(t => '<mark>' + t.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) + '</mark>').join(' · ');
+  const cards = [...document.querySelectorAll('.ucard')];
+  let n = 0;
+  cards.forEach(c => {
+    const hit = terms.every(t => c.textContent.toLowerCase().includes(t.toLowerCase()));
+    c.style.display = hit ? '' : 'none';
+    if (hit) n++;
+  });
+  document.getElementById('sqCount').textContent = '找到 ' + n + ' 人';
+}
+function demoFollow() {
+  const b = document.querySelector('.head-actions .btn.ink');
+  b.textContent = '已关注';
+  b.classList.remove('ink');
+  const fol = document.querySelector('.fol-row');
+  if (!document.querySelector('.fol-row .tag.green')) {
+    const t = document.createElement('span');
+    t.className = 'tag green'; t.textContent = '互关';
+    fol.appendChild(t);
+  }
+}
+function toggleCover() {
+  const img = document.getElementById('covImg');
+  const on = img.style.display === 'none';
+  img.style.display = on ? 'block' : 'none';
+  if (on) img.style.backgroundImage = 'linear-gradient(135deg, #2b3140, #46506b)';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeFollow(); } });
+syncRole();
+</script>
+</body>
+</html>
