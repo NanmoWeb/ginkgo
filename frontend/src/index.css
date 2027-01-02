@@ -33,7 +33,7 @@
   --ginkgo-soft: #faf5e8;
   --ginkgo-line: #ecdfbd;
 
-  --faint: #9aa1af;
+  --faint: #6a7284; /* a11y: bg 4.50 / card 4.82，AA 达标 */
   --line-strong: #d8dbe2;
   --line-soft: #f0f1f5;
 
@@ -93,7 +93,7 @@
   --ginkgo-soft: #332b1a;
   --ginkgo-line: #544527;
 
-  --faint: #6f7889;
+  --faint: #828b9c; /* a11y: 深色 bg 5.18，AA 达标 */
   --line-strong: #3c4350;
   --line-soft: #252a33;
 
