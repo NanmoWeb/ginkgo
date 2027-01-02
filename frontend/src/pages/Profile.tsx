@@ -23,6 +23,7 @@ interface FollowResp {
 interface XPLog { id: string; amount: number; reason: string; createdAt: string }
 interface Visit { user: Me; at: string }
 
+const MAX_IMG = 10 * 1024 * 1024
 const SCHOOL_NAMES: Record<string, string> = { fdfz: '复旦附中' }
 const schoolLabel = (id?: string) => (id ? SCHOOL_NAMES[id] || id : '')
 
@@ -124,6 +125,10 @@ export default function Profile() {
 
   const onCover = async (file?: File) => {
     if (!file) return
+    if (file.size > MAX_IMG) {
+      toast('封面超过 10MB，请换一张小一些的图')
+      return
+    }
     const form = new FormData()
     form.append('banner', file)
     try {

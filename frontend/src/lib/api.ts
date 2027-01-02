@@ -16,7 +16,11 @@ export async function api<T = unknown>(path: string, opts: ApiOpts = {}): Promis
   try {
     data = await res.json()
   } catch {
-    data = { ok: false, error: '响应解析失败' }
+    if (res.status === 413) throw new ApiError('图片过大，请压缩到 10MB 以内')
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      throw new ApiError('服务暂时不可用，请稍后重试')
+    }
+    throw new ApiError(`请求失败（HTTP ${res.status}）`)
   }
   if (!res.ok || !data.ok) throw new ApiError(data.error || `请求失败 ${res.status}`)
   return data.data as T
