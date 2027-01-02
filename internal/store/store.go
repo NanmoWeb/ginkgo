@@ -305,6 +305,26 @@ func (s *Store) All() []model.PublicUser {
 	return out
 }
 
+// Public 返回单个用户的公开视图，补齐实时关注/粉丝计数。
+func (s *Store) Public(id string) model.PublicUser {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	u := s.users[id]
+	if u == nil {
+		return model.PublicUser{}
+	}
+	pu := u.Public()
+	for _, f := range s.follows {
+		if f.From == id {
+			pu.Following++
+		}
+		if f.To == id {
+			pu.Followers++
+		}
+	}
+	return pu
+}
+
 // ByID 返回用户的可写指针（调用方需持有写权限语义，由 API 层在修改后调用 Save）。
 func (s *Store) ByID(id string) *model.User {
 	s.mu.RLock()
@@ -1081,6 +1101,21 @@ func (s *Store) FollowInfo(from, to string) (followingCount, followersCount int,
 		}
 		if f.From == to && f.To == from {
 			followsMe = true
+		}
+	}
+	return
+}
+
+// FollowCounts 返回指定用户的关注数与粉丝数。
+func (s *Store) FollowCounts(id string) (following, followers int) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, f := range s.follows {
+		if f.From == id {
+			following++
+		}
+		if f.To == id {
+			followers++
 		}
 	}
 	return

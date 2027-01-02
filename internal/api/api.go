@@ -231,7 +231,7 @@ func (a *API) handleRegister(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "保存失败")
 		return
 	}
-	ok(w, u.Public())
+	ok(w, a.store.Public(u.ID))
 }
 
 type loginReq struct {
@@ -270,7 +270,7 @@ func (a *API) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if err := a.store.Touch(u.ID); err != nil {
 		log.Printf("touch on login: %v", err)
 	}
-	ok(w, a.store.ByID(u.ID).Public())
+	ok(w, a.store.Public(u.ID))
 }
 
 func (a *API) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -296,7 +296,7 @@ func (a *API) handleMe(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
-	ok(w, u.Public())
+	ok(w, a.store.Public(u.ID))
 }
 
 // 心跳：前端定时打这个接口续命，不刷新页面也能保持在线。
@@ -511,7 +511,7 @@ func (a *API) handleProfile(w http.ResponseWriter, r *http.Request) {
 	if firstHandle && req.Handle != "" {
 		a.store.RewardProfile(u.ID, "handle", req.Handle)
 	}
-	ok(w, a.store.ByID(u.ID).Public())
+	ok(w, a.store.Public(u.ID))
 }
 
 // ---------- 图片上传（头像 / 背景图共用） ----------
@@ -600,7 +600,7 @@ func (a *API) handleAvatar(w http.ResponseWriter, r *http.Request) {
 		if firstAvatar {
 			a.store.RewardProfile(u.ID, "avatar", name)
 		}
-		ok(w, a.store.ByID(u.ID).Public())
+		ok(w, a.store.Public(u.ID))
 
 	case http.MethodDelete:
 		a.removeImage(u.Avatar)
@@ -608,7 +608,7 @@ func (a *API) handleAvatar(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusInternalServerError, "更新失败")
 			return
 		}
-		ok(w, a.store.ByID(u.ID).Public())
+		ok(w, a.store.Public(u.ID))
 
 	default:
 		fail(w, http.StatusMethodNotAllowed, "仅支持 POST/DELETE")
@@ -637,7 +637,7 @@ func (a *API) handleBanner(w http.ResponseWriter, r *http.Request) {
 		if firstBanner {
 			a.store.RewardProfile(u.ID, "banner", name)
 		}
-		ok(w, a.store.ByID(u.ID).Public())
+		ok(w, a.store.Public(u.ID))
 
 	case http.MethodDelete:
 		a.removeImage(u.Banner)
@@ -645,7 +645,7 @@ func (a *API) handleBanner(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusInternalServerError, "更新失败")
 			return
 		}
-		ok(w, a.store.ByID(u.ID).Public())
+		ok(w, a.store.Public(u.ID))
 
 	default:
 		fail(w, http.StatusMethodNotAllowed, "仅支持 POST/DELETE")
@@ -1050,7 +1050,8 @@ func (a *API) handleFollow(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "操作失败")
 		return
 	}
-	following, followers, isFollowing, followsMe := a.store.FollowInfo(me.ID, req.ID)
+	_, _, isFollowing, followsMe := a.store.FollowInfo(me.ID, req.ID)
+	following, followers := a.store.FollowCounts(req.ID)
 	ok(w, map[string]interface{}{
 		"isFollowing": isFollowing, "followsMe": followsMe,
 		"following": following, "followers": followers,
@@ -1076,7 +1077,8 @@ func (a *API) handleFollows(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "用户不存在")
 		return
 	}
-	following, followers, isFollowing, followsMe := a.store.FollowInfo(me.ID, id)
+	_, _, isFollowing, followsMe := a.store.FollowInfo(me.ID, id)
+	following, followers := a.store.FollowCounts(id)
 	kind := r.URL.Query().Get("list")
 	list := []model.PublicUser{}
 	if kind == "following" || kind == "followers" {
