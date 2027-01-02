@@ -1,0 +1,1 @@
+import{j as o}from"./vendor-B9dnGTIc.js";import{o as s}from"./index-DCDrkLDR.js";function d({className:r,...a}){return o.jsx("div",{className:s("rounded-lg border border-border bg-card p-[22px] shadow-card max-sm:p-4",r),...a})}function m({className:r,...a}){return o.jsx("h2",{className:s("m-0 mb-4 text-[15px] font-semibold tracking-[-.1px]",r),...a})}export{d as C,m as a};

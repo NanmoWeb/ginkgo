@@ -17,6 +17,14 @@ import { withBase } from '@/lib/base'
 
 interface NavItem { to: string; label: string; icon: IconName }
 
+/** 同一学号体系下的生态站点入口 */
+const ECOSYSTEM: { href: string; label: string; icon: IconName }[] = [
+  { href: 'https://blog.nymf.top', label: '博客', icon: 'files' },
+  { href: 'https://forum.nymf.top', label: '论坛', icon: 'users' },
+  { href: 'https://user.nymf.top', label: '账号中心', icon: 'shield' },
+  { href: 'https://status.nymf.top', label: '服务状态', icon: 'zap' },
+]
+
 function useNavItems(role?: string): NavItem[] {
   const items: NavItem[] = [
     { to: '/dashboard', label: '仪表盘', icon: 'dashboard' },
@@ -79,6 +87,26 @@ export function AppShell() {
         </span>
       )}
     </Link>
+  )
+
+  const ecoMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-label="生态站点" title="生态站点" className="inline-flex h-[34px] items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+          <Icon name="dashboard" size={16} />
+          <span className="max-sm:hidden">生态</span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel className="px-2 py-1.5 text-xs">南苑银杏生态</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {ECOSYSTEM.map(e => (
+          <DropdownMenuItem key={e.href} asChild>
+            <a href={e.href} target="_blank" rel="noopener noreferrer"><Icon name={e.icon} size={16} />{e.label}</a>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 
   const accountMenu = me && (
@@ -163,6 +191,18 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
+          <div className="mt-4 border-t border-line-soft pt-3">
+            <div className="px-[11px] pb-1.5 text-[11px] font-medium tracking-wide text-muted-foreground/80">生态站点</div>
+            <div className="flex flex-col gap-0.5">
+              {ECOSYSTEM.map(e => (
+                <a key={e.href} href={e.href} target="_blank" rel="noopener noreferrer"
+                   className="flex h-[34px] items-center gap-2.5 rounded-[10px] px-[11px] text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+                  <Icon name={e.icon} size={16} />
+                  {e.label}
+                </a>
+              ))}
+            </div>
+          </div>
           <div className="mt-auto flex items-center gap-1 border-t border-line-soft px-1 pt-3">
             {themeBtn}
             {bellLink}
@@ -173,7 +213,8 @@ export function AppShell() {
         {/* 侧栏收起时（<1024px）的窄顶栏 */}
         <header className="sticky top-0 z-30 flex h-[54px] items-center gap-2.5 border-b border-border bg-card/88 px-3.5 backdrop-blur-md backdrop-saturate-150 lg:hidden">
           <Brand />
-          <div className="ml-auto flex items-center gap-3.5">
+          <div className="ml-auto flex items-center gap-2">
+            {ecoMenu}
             {themeBtn}
             {bellLink}
             {accountMenu}
@@ -214,7 +255,8 @@ export function AppShell() {
         )}
         {isTicket && <div className="flex-1" />}
 
-        <div className={cn('flex items-center gap-3.5', !isTicket && 'max-sm:ml-auto')}>
+        <div className={cn('flex items-center gap-3', !isTicket && 'max-sm:ml-auto')}>
+          {ecoMenu}
           {themeBtn}
           {me ? (
             <>
