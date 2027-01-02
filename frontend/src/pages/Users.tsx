@@ -25,11 +25,6 @@ function Hit({ text, words }: { text: string; words: string[] }) {
   return <>{highlightParts(text, words).map((p, i) => p.hit ? <mark key={i} className="hit">{p.text}</mark> : <span key={i}>{p.text}</span>)}</>
 }
 
-function lvPct(u: Me) {
-  const span = (u.levelTarget || 0) - (u.levelStart || 0)
-  return span > 0 ? Math.min(100, Math.round(((u.xp - (u.levelStart || 0)) / span) * 100)) : 100
-}
-
 function relation(u: Me, me: Me | null) {
   if (!me || u.id === me.id) return null
   if (me.className && u.className === me.className) return 'class'
@@ -215,9 +210,10 @@ export default function Users() {
               const fresh = isNew(u)
               return (
                 <Link key={u.id} to={`/profile?id=${encodeURIComponent(u.id)}`} className="ucard">
+                  {/* 1. 身份层 */}
                   <div className="ucard-top">
                     <div className="ucard-ava">
-                      <Avatar user={u} size={56} />
+                      <Avatar user={u} size={52} />
                       {u.online && <span className="dot-on" />}
                     </div>
                     <div className="ucard-main">
@@ -227,27 +223,30 @@ export default function Users() {
                         {u.isRep && <Badge variant="gold" className="text-[10.5px]">试点负责人</Badge>}
                       </div>
                       <div className="ucard-handle"><Hit text={u.handle ? `@${u.handle}` : `@${u.username}`} words={words} /></div>
-                      {u.signature && <div className="ucard-sig"><Hit text={u.signature} words={words} /></div>}
                     </div>
                   </div>
 
-                  <div className="ucard-lv">
-                    <b>Lv.{u.level}</b>
-                    <span className="ucard-lvbar"><i style={{ width: `${lvPct(u)}%` }} /></span>
-                    <span>{u.xp} XP</span>
+                  {/* 2. 签名层（无签名仍占位对齐） */}
+                  <div className="ucard-sig">
+                    {u.signature ? <Hit text={u.signature} words={words} /> : null}
                   </div>
 
-                  <div className="ucard-meta">
-                    <span><Hit text={metaText} words={words} /></span>
+                  {/* 3. 关系 / 学校元数据层 */}
+                  <div className="ucard-tier">
+                    <span className="ucard-badge">Lv.{u.level}</span>
+                    <span className="ucard-role">{u.role === 'teacher' ? '教师' : '学生'}</span>
+                    <span className="ucard-meta"><Hit text={metaText} words={words} /></span>
                     {rel === 'class' && <span className="rel-near">同班</span>}
                     {rel === 'grade' && <span className="rel-far">同届</span>}
                   </div>
 
+                  {/* 4. 在线态与主页入口 */}
                   <div className="ucard-foot">
-                    <span>{u.following || 0} 关注 · {u.followers || 0} 粉丝</span>
-                    <span style={{ color: u.online ? 'var(--green-ink)' : fresh ? 'var(--ginkgo)' : undefined }}>
-                      {fresh ? `新成员 · ${fmtDate(u.createdAt)} 加入` : active}
+                    <span className="ucard-presence">
+                      <i className={u.online ? 'on' : ''} />
+                      {fresh ? `新成员 · ${fmtDate(u.createdAt)} 加入` : active || '暂未活跃'}
                     </span>
+                    <span className="ucard-go">查看主页 ↗</span>
                   </div>
                 </Link>
               )
